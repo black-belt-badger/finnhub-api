@@ -191,9 +191,7 @@ interpretPayload resultShape raw = do
   let payload = RestPayload raw
   case (resultShape, raw) of
     (ResultFields _ evidenceKeys, Object fields) -> fromFields presence payload fields evidenceKeys
-    (ResultAligned _ alignment, Object fields) -> do
-      hasRows <- alignedRows alignment fields
-      pure (if hasRows then Observed payload else ExplicitNoData payload)
+    (ResultAligned _ alignment, Object fields) -> alignedRows alignment presence fields
     (ResultStatus _ evidenceKeys, Object fields) -> do
       result <- fromFields presence payload fields evidenceKeys
       if Fields.lookup "s" fields == Just (String "no_data")
@@ -218,8 +216,8 @@ interpretPayload resultShape raw = do
         else if presence == Evidence then InconclusiveWith payload
         else Inconclusive
 
-alignedRows :: Alignment -> Fields.KeyMap Value -> Parser Bool
-alignedRows alignment fields = case alignment of
+alignedRows :: Alignment -> Presence -> Fields.KeyMap Value -> Parser (Response RestPayload)
+alignedRows alignment presence fields = case alignment of
   CountedPage core auxiliary -> do
     let columns = map column core
         widths = catMaybes (columns ++ map column auxiliary)
@@ -234,12 +232,25 @@ alignedRows alignment fields = case alignment of
     (Just (String "ok"), Just prices, Just times) -> checkWidths prices [times] True
     (Just (String "no_data"), prices, times) -> checkWidths 0 (catMaybes [prices, times]) True
     _ -> fail "Invalid bond bar status or missing arrays"
+  CandleSeries -> do
+    let prices = catMaybes (map column ["o", "h", "l", "c"])
+        times = column "t"
+        widths = catMaybes [times, column "v"] ++ prices
+    case widths of
+      _ | Fields.lookup "s" fields == Just (String "no_data") -> checkWidths 0 widths True
+      [] -> pure (if presence == Evidence then InconclusiveWith payload else Inconclusive)
+      size : rest
+        | any (/= size) rest -> fail "The candle column lengths disagree"
+        | size == 0 -> pure (ExplicitNoData payload)
+        | times == Nothing || null prices -> pure (InconclusiveWith payload)
+        | otherwise -> pure (Observed payload)
   where
+    payload = RestPayload (Object fields)
     column key = case Fields.lookup (Key.fromText key) fields of
       Just (Array values) -> Just (length values)
       _ -> Nothing
     checkWidths size sizes countAgrees
-      | countAgrees && all (== size) sizes = pure (size > 0)
+      | countAgrees && all (== size) sizes = pure (if size > 0 then Observed payload else ExplicitNoData payload)
       | otherwise = fail "The response count and parallel array lengths disagree"
 
 fieldPresence :: Shape -> Fields.KeyMap Value -> Text -> Parser Presence

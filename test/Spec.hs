@@ -290,6 +290,35 @@ contracts = do
         Right (ExplicitNoData result) -> restPayloadJSON result `shouldBe` object ["s" .= ("no_data" :: Text)]
         other -> expectationFailure (show other)
       interpretResponse operation 200 "{\"s\":\"no_data\",\"c\":[0]}" `shouldSatisfy` isShapeFailure
+    forM_ [StockCandles, ForexCandles, CryptoCandles] $ \endpoint -> do
+      let inputs = [("symbol", QueryText "SYNTH"), ("resolution", QueryText "5"),
+                    ("from", QueryInteger 0), ("to", QueryInteger 600)]
+      describe (show endpoint) $ before (checked (restOperation endpoint inputs)) $ do
+        it "retains partial columns without reporting a price observation" $ \operation -> do
+          forM_ [ object ["t" .= [0, 300 :: Int]]
+                , object ["c" .= [0 :: Int]]
+                , object ["t" .= [0 :: Int], "v" .= [7 :: Int], "c" .= Null]
+                ] $ \partial ->
+            case responseFor operation partial of
+              Right (InconclusiveWith result) -> restPayloadJSON result `shouldBe` partial
+              other -> expectationFailure (show other)
+        it "rejects mismatched prices, timestamps and auxiliary columns" $ \operation -> do
+          let decode = interpretResponse operation 200
+          decode "{\"s\":\"ok\",\"t\":[0,300],\"c\":[3]}" `shouldSatisfy` isShapeFailure
+          decode "{\"c\":[1],\"t\":[0],\"v\":[]}" `shouldSatisfy` isShapeFailure
+          decode "{\"o\":[1],\"h\":[1,2]}" `shouldSatisfy` isShapeFailure
+        it "keeps zero prices, optional volume and unknown fields" $ \operation ->
+          forM_ ["o", "h", "l", "c"] $ \price ->
+            observedPayload operation (object [price .= [0, 1 :: Int], "t" .= [0, 300 :: Int],
+                                               "future" .= [True]])
+        it "distinguishes empty columns, contradictory no_data and provider errors" $ \operation -> do
+          forM_ [object ["s" .= String "no_data"], object ["c" .= ([] :: [Int]), "t" .= ([] :: [Int])]] $ \empty ->
+            case responseFor operation empty of
+              Right (ExplicitNoData result) -> restPayloadJSON result `shouldBe` empty
+              other -> expectationFailure (show other)
+          let decode = interpretResponse operation 200
+          decode "{\"s\":\"no_data\",\"t\":[0]}" `shouldSatisfy` isShapeFailure
+          decode "{\"error\":\"synthetic\",\"c\":[1],\"t\":[]}" `shouldSatisfy` isProviderFailure
     it "FH-API-014.r1 rejects misaligned prices and times and retains valid counted pages" $ do
       let inputs = [("symbol", QueryText "SYNTH"), ("date", QueryDate (fromGregorian 2026 2 13)),
                     ("limit", QueryInteger 10), ("skip", QueryInteger 0)]

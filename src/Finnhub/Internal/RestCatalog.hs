@@ -172,6 +172,7 @@ data ResultShape
 data Alignment
   = CountedPage [Text] [Text] -- ^ Required and optional columns in a counted page.
   | BondBarSeries
+  | CandleSeries
 
 data Shape
   = TextShape
@@ -552,7 +553,7 @@ definition endpoint = case endpoint of
       , QueryParameter "to" True (IntegerParameter (Just 0))
       ]
       []
-      (ResultStatus shapeCryptoCandles ["c", "o", "h", "l", "v", "t"])
+      (ResultAligned shapeCryptoCandles CandleSeries)
   CryptoProfile ->
     get "crypto-profile" ["crypto", "profile"] "Crypto"
       Paid Listed "https://finnhub.io/docs/api/crypto-profile"
@@ -655,7 +656,7 @@ definition endpoint = case endpoint of
       , QueryParameter "to" True (IntegerParameter (Just 0))
       ]
       []
-      (ResultStatus shapeForexCandles ["c", "o", "h", "l", "v", "t"])
+      (ResultAligned shapeForexCandles CandleSeries)
   ForexRates ->
     get "forex-rates" ["forex", "rates"] "Forex"
       Paid Listed "https://finnhub.io/docs/api/forex-rates"
@@ -1031,7 +1032,7 @@ definition endpoint = case endpoint of
       , QueryParameter "to" True (IntegerParameter (Just 0))
       ]
       []
-      (ResultStatus shapeStockCandles ["c", "o", "h", "l", "v", "t"])
+      (ResultAligned shapeStockCandles CandleSeries)
   StockBasicDividends ->
     get "stock-basic-dividends" ["stock", "dividend2"] "Stock Price"
       Paid Listed "https://finnhub.io/docs/api/stock-basic-dividends"
