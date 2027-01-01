@@ -6,9 +6,12 @@ import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, (.=))
 import qualified Data.Aeson.KeyMap as Fields
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Lazy as Lazy
+import Data.List (nub, sort)
 import Data.Time.Calendar (fromGregorian)
 import Finnhub (Operation, Response (..), ResponseError (..), ValidationError, describeRequest,
                 interpretResponse, quoteCurrentPrice, requestQuery, stockQuote, symbol)
+import qualified Finnhub as Core
+import qualified Finnhub.AlternativeData as A
 import qualified Finnhub.Discovery as D
 import qualified Finnhub.Events as E
 import qualified Finnhub.Fundamentals as F
@@ -16,7 +19,7 @@ import Finnhub.Typed (DateRange (..), SymbolRows (rows), TypedPayload, typedJSON
 import Test.Hspec
 
 typedSpec :: Spec
-typedSpec = discoverySpec >> eventsSpec >> fundamentalsSpec
+typedSpec = discoverySpec >> eventsSpec >> fundamentalsSpec >> alternativeSpec >> typedInventorySpec
 
 discoverySpec :: Spec
 discoverySpec = describe "typed discovery" $ do
@@ -177,3 +180,74 @@ fundamentalsSpec = describe "typed company data" $ do
     dataRows <- view sentiment "{\"symbol\":\"SYN\",\"data\":[{\"month\":1,\"change\":null,\"mspr\":0}]}"
     shouldBe (fmap (map F.sentimentChange) (rows dataRows)) (Just [Nothing])
     shouldBe (fmap (map F.sentimentMspr) (rows dataRows)) (Just [Just 0])
+
+alternativeSpec :: Spec
+alternativeSpec = describe "typed alternative data" $ do
+  it "keeps meeting dates and links as supplied" $ do
+    operation <- built A.fdaMeetings
+    shouldBe (requestQuery (describeRequest operation)) []
+    events <- view operation "[{\"fromDate\":\"2026-03-01\",\"toDate\":\"2026-03-02\",\"url\":\"https://example.invalid/meeting\"}]"
+    shouldBe (map A.meetingFromDate events) [Just "2026-03-01"]
+    shouldBe (map A.meetingToDate events) [Just "2026-03-02"]
+    shouldBe (map A.meetingUrl events) [Just "https://example.invalid/meeting"]
+  it "preserves registry identifiers, exact money and null amounts" $ do
+    lobbying <- built (A.stockLobbying "SYN" range)
+    shouldBe (requestQuery (describeRequest lobbying)) args
+    disclosures <- view lobbying "{\"data\":[{\"clientId\":\"0007\",\"registrantId\":\"0009\",\"senateId\":\"S-01\",\"houseregistrantId\":\"H-02\",\"income\":0,\"expenses\":null}]}"
+    shouldBe (fmap (map A.lobbyingClientId) (rows disclosures)) (Just [Just "0007"])
+    shouldBe (fmap (map A.lobbyingHouseRegistrantId) (rows disclosures)) (Just [Just "H-02"])
+    shouldBe (fmap (map A.lobbyingIncome) (rows disclosures)) (Just [Just 0])
+    shouldBe (fmap (map A.lobbyingExpenses) (rows disclosures)) (Just [Nothing])
+    spending <- built (A.stockUsaSpending "SYN" range)
+    shouldBe (requestQuery (describeRequest spending)) args
+    awards <- observed spending "{\"data\":[{\"totalValue\":9007199254740993.25,\"naicsCode\":\"00123\",\"permalink\":\"https://example.invalid/award\",\"fileId\":\"0002\"}]}"
+    shouldBe (fmap (map A.awardTotalValue) (rows (typedValue awards))) (Just [Just 9007199254740993.25])
+    shouldBe (fmap (map A.awardNaicsCode) (rows (typedValue awards))) (Just [Just "00123"])
+    shouldBe (Right (typedJSON awards)) (eitherDecodeStrict' "{\"data\":[{\"totalValue\":9007199254740993.25,\"naicsCode\":\"00123\",\"permalink\":\"https://example.invalid/award\",\"fileId\":\"0002\"}]}")
+  it "keeps patent application numbers, ordered companies and visa wage units" $ do
+    patents <- built (A.stockPatents "SYN" range)
+    shouldBe (requestQuery (describeRequest patents)) args
+    applications <- view patents "{\"data\":[{\"applicationNumber\":\"00/12345\",\"companyFilingName\":[\"B\",\"A\"]}]}"
+    shouldBe (fmap (map A.patentApplicationNumber) (rows applications)) (Just [Just "00/12345"])
+    shouldBe (fmap (map A.patentFilingCompanies) (rows applications)) (Just [Just ["B","A"]])
+    visas <- built (A.stockVisas "SYN" range)
+    shouldBe (requestQuery (describeRequest visas)) args
+    cases <- view visas "{\"data\":[{\"caseNumber\":\"00-SYN\",\"wageRangeFrom\":12.34,\"wageUnitOfPay\":\"Hour\"}]}"
+    shouldBe (fmap (map A.visaCaseNumber) (rows cases)) (Just [Just "00-SYN"])
+    shouldBe (fmap (map A.visaWageRangeFrom) (rows cases)) (Just [Just 12.34])
+    shouldBe (fmap (map A.visaWageUnitOfPay) (rows cases)) (Just [Just "Hour"])
+  where
+    range = DateRange (fromGregorian 2024 2 29) (fromGregorian 2024 3 1)
+    args = [("symbol", "SYN"), ("from", "2024-02-29"), ("to", "2024-03-01")]
+
+typedInventorySpec :: Spec
+typedInventorySpec = it "covers 28 distinct typed GET builders in the initial REST inventory" $ do
+  ticker <- built (symbol "SYN")
+  let range = DateRange (fromGregorian 2024 2 29) (fromGregorian 2024 3 1)
+      builders =
+        [ ident (D.searchSymbols "Acme" Nothing)
+        , ident (D.stockSymbols "US" (D.StockFilters Nothing Nothing Nothing))
+        , ident (D.marketStatus "US"), ident (D.marketHolidays "US")
+        , ident D.cryptoExchanges, ident (D.cryptoSymbols "X")
+        , ident D.forexExchanges, ident (D.forexSymbols "X"), ident D.countries
+        , ident (E.marketNews E.GeneralNews Nothing), ident (E.companyNews "SYN" range)
+        , ident (E.earningsCalendar (E.EarningsFilter Nothing Nothing Nothing Nothing))
+        , ident (E.companyEarnings "SYN" Nothing), ident (E.recommendationTrends "SYN")
+        , ident (E.ipoCalendar range)
+        , ident (F.companyPeers "SYN" Nothing), ident (F.companyBasicFinancials "SYN")
+        , ident (F.financialsReported (F.ReportFilter F.AllFilers Nothing Nothing Nothing))
+        , ident (F.filings (F.FilingFilter F.AllFilers Nothing Nothing Nothing))
+        , ident (F.insiderSentiment "SYN" range), ident (F.insiderTransactions F.LatestTransactions Nothing Nothing)
+        , ident A.fdaMeetings, ident (A.stockLobbying "SYN" range), ident (A.stockUsaSpending "SYN" range)
+        , ident (A.stockPatents "SYN" range), ident (A.stockVisas "SYN" range)
+        , ident (Right (stockQuote ticker)), ident (Right (Core.companyProfile (Core.BySymbol ticker)))
+        ]
+      initial = [ Core.operationId contract | contract <- Core.supportedContracts
+                , Core.method contract == Core.GET, Core.lifecycle contract == Core.Listed
+                , Core.access contract `elem` [Core.FreeWithinLimits, Core.AccessUnconfirmed] ]
+  ids <- traverse built builders
+  shouldBe (length ids) 28
+  shouldBe (nub ids) ids
+  shouldBe (sort ids) (sort initial)
+  where
+    ident = fmap (Core.operationId . Core.requestContract . describeRequest)

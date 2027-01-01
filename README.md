@@ -73,3 +73,6 @@ A typical search-to-quote flow starts with `searchSymbols "Acme" (Just "US")`.
 After interpreting the search response, take a `hitSymbol` from `matches`,
 check it with `symbol`, and pass it to `stockQuote`. The contract suite
 runs this flow with a synthetic `SYN.A` instrument and observes a zero price.
+
+See the [typed GET reference](docs/typed-get.md) for all 28 builders,
+the earnings and filings examples, and access evidence.
