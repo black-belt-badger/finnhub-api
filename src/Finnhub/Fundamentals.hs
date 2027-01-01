@@ -173,9 +173,9 @@ instance FromJSON InsiderTransaction where
 insiderTransactions
   :: InsiderScope -> Maybe Day -> Maybe Day
   -> Either ValidationError (Operation (TypedPayload (SymbolRows InsiderTransaction)))
-insiderTransactions scope from to = typedGet F.InsiderTransactions
-  (textArg "symbol" ticker : optional "from" QueryDate from ++ optional "to" QueryDate to) parseJSON
-  where
-    ticker = case scope of
-      LatestTransactions -> ""
-      TransactionsFor name -> name
+insiderTransactions scope from to = do
+  ticker <- case scope of
+    LatestTransactions -> Right ""
+    TransactionsFor name -> name <$ F.symbol name
+  typedGet F.InsiderTransactions
+    (textArg "symbol" ticker : optional "from" QueryDate from ++ optional "to" QueryDate to) parseJSON

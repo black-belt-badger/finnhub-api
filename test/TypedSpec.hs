@@ -8,7 +8,7 @@ import Data.ByteString (ByteString)
 import qualified Data.ByteString.Lazy as Lazy
 import Data.List (nub, sort)
 import Data.Time.Calendar (fromGregorian)
-import Finnhub (Operation, Response (..), ResponseError (..), ValidationError, describeRequest,
+import Finnhub (Operation, Response (..), ResponseError (..), ValidationError (..), describeRequest,
                 interpretResponse, quoteCurrentPrice, requestQuery, stockQuote, symbol)
 import qualified Finnhub as Core
 import qualified Finnhub.AlternativeData as A
@@ -169,6 +169,7 @@ fundamentalsSpec = describe "typed company data" $ do
     report <- view operation bytes
     shouldBe (fmap (map F.reportSections) (F.reportedRows report)) (Just [either (const Nothing) Just expected])
   it "preserves the blank latest-insider query and the 100-row response" $ do
+    shouldBe (() <$ F.insiderTransactions (F.TransactionsFor "") Nothing Nothing) (Left (BlankInput "symbol"))
     operation <- built (F.insiderTransactions F.LatestTransactions Nothing Nothing)
     shouldBe (requestQuery (describeRequest operation)) [("symbol", "")]
     let row n = object ["share" .= n, "transactionPrice" .= Number 0]
