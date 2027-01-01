@@ -46,7 +46,11 @@ jobs:
 
       - name: Test the Cabal distribution and run both migrations
         run: |
+          cd "$RUNNER_TEMP"/sdist/stack/finnhub-api-*/
+          snapshot_db=$(stack --system-ghc --no-install-ghc --lock-file error-on-write path --snapshot-pkg-db)
           cd "$RUNNER_TEMP"/sdist/cabal/finnhub-api-*/
-          cabal update
-          cabal test all --test-show-details=direct
-          cabal run finnhub-offline-example
+          # Reuse the locked third-party dependencies and build Finnhub from this archive.
+          export CABAL_CONFIG="$RUNNER_TEMP/cabal-offline.config"
+          printf '%s\n' 'active-repositories: :none' 'offline: True' > "$CABAL_CONFIG"
+          cabal test --offline --package-db="$snapshot_db" --enable-tests --test-show-details=direct
+          cabal run --offline --package-db="$snapshot_db" finnhub-offline-example
