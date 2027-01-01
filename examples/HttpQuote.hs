@@ -3,15 +3,17 @@
 -- | Run with cabal run finnhub-http-example. The peer binds to loopback.
 module Main (main) where
 
-import Control.Concurrent (forkFinally, killThread)
-import Control.Exception (bracket)
-import Control.Monad (forM_, unless)
+import Control.Concurrent
+  ( forkFinally, killThread, newEmptyMVar, putMVar, takeMVar, threadDelay )
+import Control.Exception (AsyncException (ThreadKilled), bracket, fromException)
+import Control.Monad (forM_, replicateM_, unless)
 import qualified Data.ByteString as Bytes
 import qualified Data.ByteString.Char8 as Char8
 import Data.Char (toLower)
 import Data.List (sort)
 import Data.Time.Calendar (fromGregorian)
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Time.Clock (UTCTime (..))
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Finnhub
 import Finnhub.Client
 import Network.Socket
@@ -20,9 +22,9 @@ import System.Timeout (timeout)
 
 main :: IO ()
 main = do
-  result <- timeout 10000000 (quoteRoundTrip >> initialGetRoundTrips)
+  result <- timeout 15000000 (quoteRoundTrip >> initialGetRoundTrips >> policyRoundTrips)
   unless (result == Just ()) (fail "The local quote example timed out")
-  putStrLn "PASS local quote and 28 GET wire cases"
+  putStrLn "PASS local quote, 28 GET wire cases and HTTP policy"
 
 quoteRoundTrip :: IO ()
 quoteRoundTrip = do
@@ -125,6 +127,103 @@ initialGetRoundTrips = do
       assert (result == either (Left . RejectedResponse) Right (interpretResponse operation 200 "{}"))
         ("response classification for " ++ show (operationId (requestContract (describeRequest operation))))
 
+policyRoundTrips :: IO ()
+policyRoundTrips = do
+  ticker <- either (fail . show) pure (symbol "SYNTH")
+  let operation = stockQuote ticker
+      config port = ClientConfig (Loopback port) "test-only"
+      observed client = execute client operation >>= checkQuote
+      checkQuote value = case value of
+        Right (Observed quote) -> assert (quoteCurrentPrice quote == 0) "zero quote under policy"
+        other -> fail ("expected quote under policy, got " ++ show other)
+      ok = ("200 OK", "", "{\"c\":0}")
+      rateLimited = "429 Too Many Requests"
+      base = defaultClientPolicy
+      retrying = base { maxRetries = 1 }
+      withPolicy policy clock port use = do
+        result <- withClientPolicy policy clock (config port) use
+        assert (result == Right ()) "client policy configuration"
+  (clock, elapsed, sleeps) <- advancingClock
+  burst <- withReplies (replicate 61 ok) $ \port -> withPolicy base clock port $ \client ->
+    replicateM_ 61 (observed client)
+  assert (length burst == 61) "Free quota request count"
+  readIORef sleeps >>= \delays -> assert (reverse delays == [1000000, 59000000]) "burst and minute limits"
+  readIORef elapsed >>= \now -> assert (now == 60000000) "Free quota deadline"
+
+  -- Cancel one waiter while another uses a permit, then prove a third can run.
+  now <- newIORef 0
+  entered <- newEmptyMVar
+  leaveWait <- newEmptyMVar
+  stopped <- newEmptyMVar
+  let paused = Clock (readIORef now) (pure fixtureTime) $ \delay ->
+        putMVar entered delay >> takeMVar leaveWait
+  receipt <- withReplies (replicate 3 ok) $ \port ->
+    withPolicy (base { callsPerMinute = 1 }) paused port $ \client -> do
+      observed client
+      bracket (forkFinally (execute client operation) (putMVar stopped)) killThread $ \waiting -> do
+        delay <- takeMVar entered
+        assert (delay == 60000000) "concurrent waiter respects minute budget"
+        writeIORef now 60000000
+        observed client
+        killThread waiting
+        end <- takeMVar stopped
+        case end of
+          Left raised -> assert (fromException raised == Just ThreadKilled) "waiter cancelled"
+          Right _ -> fail "waiter dispatched before a permit"
+      writeIORef now 120000000
+      observed client
+  assert (length receipt == 3) "cancellation didn't dispatch an extra request"
+
+  forM_ [("2", 2000000), ("Fri, 01 Jan 2027 00:00:03 GMT", 3000000)] $ \(header, expected) -> do
+    (retryClock, _, waited) <- advancingClock
+    attempts <- withReplies [(rateLimited, "Retry-After: " <> header <> "\r\n", "ignored"), ok] $ \port ->
+      withPolicy retrying retryClock port observed
+    assert (length attempts == 2) "Retry-After followed by success"
+    readIORef waited >>= \delays -> assert (delays == [expected]) "Retry-After wait"
+  (retryClock, _, waited) <- advancingClock
+  exhausted <- withReplies [(rateLimited, "", "ignored"), ("503 Unavailable", "", "ignored")] $ \port ->
+    withPolicy retrying retryClock port $ \client -> execute client operation >>= \value ->
+      assert (value == Left (RejectedResponse (ServiceFailure 503))) "final status after retry"
+  assert (length exhausted == 2) "retry cap"
+  readIORef waited >>= \delays -> assert (delays == [250000]) "fallback delay"
+  deferred <- withReplies [(rateLimited, "Retry-After: 6\r\n", "")] $ \port ->
+    withPolicy retrying systemClock port $ \client -> execute client operation >>= \value ->
+      assert (value == Left (RejectedResponse RateLimited)) "Retry-After above the cap"
+  assert (length deferred == 1) "no premature retry"
+
+  dropped <- withReplies [("", "", ""), ok] $ \port ->
+    withPolicy retrying systemClock port observed
+  assert (length dropped == 2) "transient closed connection retried"
+  let slow listener = bracket (fst <$> accept listener) close $ \peer ->
+        readHeaders peer Bytes.empty >> threadDelay 5000000
+      expectError policy expected port = withPolicy policy systemClock port $ \client ->
+        execute client operation >>= \value -> assert (value == Left expected) "bounded failure"
+  withServer slow (expectError (base { responseTimeoutMicros = 100000 }) RequestTimedOut)
+  withServer slow (expectError (base { executionTimeoutMicros = 100000 }) RequestTimedOut)
+  _ <- withReplies [ok] (expectError (base { maxBodyBytes = 4 }) ResponseTooLarge)
+  _ <- withReplies [ok] $ \port ->
+    withPolicy (base { maxBodyBytes = 7 }) systemClock port observed
+  _ <- withReplies [("200 OK", "", "{\"error\":\"echo test-only\"}")] $ \port ->
+    withPolicy base systemClock port $ \client -> do
+      value <- execute client operation
+      case value of
+        Left (RejectedResponse (ProviderFailure _)) ->
+          assert (not ("test-only" `Bytes.isInfixOf` Char8.pack (show value))) "redacted response error"
+        _ -> fail "expected a provider error"
+  pure ()
+
+fixtureTime :: UTCTime
+fixtureTime = UTCTime (fromGregorian 2027 1 1) 0
+
+advancingClock :: IO (Clock, IORef Integer, IORef [Int])
+advancingClock = do
+  elapsed <- newIORef 0
+  slept <- newIORef []
+  let sleep delay = do
+        atomicModifyIORef' elapsed (\now -> (now + toInteger delay, ()))
+        modifyIORef' slept (delay :)
+  pure (Clock (readIORef elapsed) (pure fixtureTime) sleep, elapsed, slept)
+
 type Reply = (Bytes.ByteString, Bytes.ByteString, Bytes.ByteString)
 
 withReplies :: [Reply] -> (Int -> IO ()) -> IO [Bytes.ByteString]
@@ -134,7 +233,7 @@ withReplies replies use = do
         bracket (fst <$> accept listener) close $ \peer -> do
           request <- readHeaders peer Bytes.empty
           modifyIORef' captured (request :)
-          Socket.sendAll peer ("HTTP/1.1 " <> status <> "\r\n" <> headers <>
+          unless (Bytes.null status) $ Socket.sendAll peer ("HTTP/1.1 " <> status <> "\r\n" <> headers <>
             "Connection: close\r\nContent-Length: " <> Char8.pack (show (Bytes.length body)) <>
             "\r\n\r\n" <> body)
   withServer (\listener -> mapM_ (serve listener) replies) use
