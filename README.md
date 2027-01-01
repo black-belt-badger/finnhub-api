@@ -54,3 +54,11 @@ a typed operation. The transport enables the 28 initial listed GETs. The
 `FinnhubHTTPS` endpoint sends the token in the request header. For a local
 demonstration, `cabal run finnhub-http-example` starts a loopback peer,
 uses a synthetic token and checks the resulting requests and responses.
+
+Use one client per key to share its request budget. The default allows
+60 requests per rolling minute and at most 30 per rolling second.
+`withClientPolicy` accepts a different plan limit, timeouts, a body limit
+and an optional retry budget. The execution deadline includes pacing and
+retry waits. A retry of an enabled GET takes another permit. For 429 and
+transient service errors, a valid `Retry-After` delay is honored within
+the configured cap. Longer delays leave the last HTTP error visible.
