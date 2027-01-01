@@ -1,0 +1,52 @@
+name: Verify Finnhub package
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.16.1.0'
+          enable-stack: true
+          stack-version: '3.11.1'
+
+      - name: Build Stack and Cabal source distributions
+        run: |
+          mkdir -p "$RUNNER_TEMP"/sdist/{stack,cabal}
+          stack --system-ghc --no-install-ghc --lock-file error-on-write sdist --tar-dir "$RUNNER_TEMP/sdist/stack"
+          cabal sdist --output-directory "$RUNNER_TEMP/sdist/cabal"
+
+      - name: Verify the contents of both distributions
+        run: |
+          git ls-files -z -- . ':!.github' | xargs -0 sha256sum | sort > "$RUNNER_TEMP/source.sha256"
+          for builder in stack cabal; do
+            cd "$RUNNER_TEMP/sdist/$builder"
+            tar -xzf finnhub-api-*.tar.gz
+            cd finnhub-api-*/
+            find . -type f -printf '%P\0' | xargs -0 sha256sum | sort > "$RUNNER_TEMP/$builder.sha256"
+            diff -u "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/$builder.sha256"
+          done
+
+      - name: Test the Stack distribution and run both migrations
+        run: |
+          cd "$RUNNER_TEMP"/sdist/stack/finnhub-api-*/
+          stack --system-ghc --no-install-ghc --lock-file error-on-write test --haddock --no-haddock-deps
+          stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-offline-example
+
+      - name: Test the Cabal distribution and run both migrations
+        run: |
+          cd "$RUNNER_TEMP"/sdist/cabal/finnhub-api-*/
+          cabal update
+          cabal test all --test-show-details=direct
+          cabal run finnhub-offline-example
