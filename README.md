@@ -1,2 +1,47 @@
-# finnhub-api
-Pure Haskell contracts for the Finnhub financial data API.
+# Finnhub API
+
+Construct a pure request with `Finnhub` and interpret a response supplied by your
+application. Query entries and path segments contain raw text. Encode them once
+when building a URL. An operation contains a method, path, query entries and an
+optional JSON body. The API prefix is `/api/v1`.
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+import Finnhub
+
+example = do
+  ticker <- symbol "SYNTH"
+  let operation = stockQuote ticker
+  pure (describeRequest operation, interpretResponse operation 200 "{\"c\":0}")
+```
+
+The example produces an observed zero with an absent timestamp. A timestamp
+would be expressed in seconds. A response provides no freshness guarantee.
+Try the full offline example in [examples/Main.hs](examples/Main.hs). The
+[consumer migration walkthrough](docs/migrations.md) shows how to select one
+company identifier and handle a structured provider failure.
+
+Use `restEndpoints` and `restQueryParameters` to discover the additional
+offline operations and their accepted arguments. For example,
+`restOperation InsiderTransactions [("symbol", QueryText "")]` constructs
+the latest-transactions query. The endpoint requires that key even when its
+value is empty. Optional parameters are omitted when absent.
+
+The provider limits institutional ownership and portfolio data to one year
+at a time. The offline builders check ISO dates and their ordering.
+Local enforcement of the one-year window is unverified.
+
+`aiChat` and `searchInFiling` build JSON POST requests. AI Chat supports
+ordinary JSON and rejects streaming requests. Its `relatedQueries` and
+`widgets` arrays retain string and object entries in order. The
+`company-profile` result retains `employeeTotal` as a JSON number or string
+according to the supplied response. `technicalIndicatorWithOptions` appends
+named query options to the indicator GET.
+
+See the [operation list](derived/operations.md) for access and verification
+evidence. The [requirements](docs/requirements.md) connect the examples to the
+status rules, request modes and response interpretations. The
+[bounded model checks](docs/requirements.md#bounded-model-checks) describe the
+explored states and their Haskell replay. Access depends on the
+endpoint and account. Transport, authentication and live verification are
+outside this package.
