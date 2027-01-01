@@ -131,6 +131,8 @@ operation	pattern-recognition	API	rest-query	restOperation
 operation	support-resistance	API	rest-query	restOperation
 operation	aggregate-indicator	API	rest-query	restOperation
 component	library	API	public-api	Finnhub
+component	transport	API	http-transport	Finnhub.Client
+component	finnhub-http-example	Example	loopback-example	Main
 component	contracts	API	offline-witnesses	Main
 component	finnhub-offline-example	Example	installed-example	Main
 export	public-request	API	public-api	restPrefix Operation Request requestContract requestQuery requestBody describeRequest interpretResponse Contract Method ResponseKind Access Lifecycle supportedContracts operationId method pathSegments family responseKind access lifecycle accessSource accessAsOf offlineEvidence liveEvidence GET POST JSON Opaque FreeWithinLimits AccessUnconfirmed Paid ApprovalRequired Listed OutsideMenu

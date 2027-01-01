@@ -45,3 +45,12 @@ status rules, request modes and response interpretations. The
 explored states and their Haskell replay. Access depends on the
 endpoint and account. Transport, authentication and live verification are
 outside this package.
+
+## HTTP quote example
+
+Depend on `finnhub-api:transport` to import `Finnhub.Client`. Use
+`withClient` to share a connection manager across calls and `execute` with
+a typed operation. The transport currently enables quote. The
+`FinnhubHTTPS` endpoint sends the token in the request header. For a local
+demonstration, `cabal run finnhub-http-example` starts a loopback peer,
+uses a synthetic token and checks the resulting requests and responses.
