@@ -12,6 +12,7 @@ module Finnhub.Internal.Operation
   , requestBody
   , Operation
   , describeRequest
+  , projectOperation
   , Response (..)
   , ResponseError (..)
   , interpretResponse
@@ -85,6 +86,18 @@ describeRequest (Operation request _) = request
 -- 'InconclusiveWith' retains information that does not establish a result.
 data Response a = Observed a | ExplicitNoData a | Inconclusive | InconclusiveWith a
   deriving (Eq, Show)
+
+-- Keep the request and its evidence classification when refining a payload.
+projectOperation :: (a -> Parser b) -> Operation a -> Operation b
+projectOperation project (Operation request decode) = Operation request $ \bytes -> do
+  response <- decode bytes
+  case response of
+    Observed value -> Observed <$> parse value
+    ExplicitNoData value -> ExplicitNoData <$> parse value
+    InconclusiveWith value -> InconclusiveWith <$> parse value
+    Inconclusive -> Right Inconclusive
+  where
+    parse = either (Left . ResponseShapeMismatch) Right . parseEither project
 
 data ResponseError
   = AuthenticationFailed

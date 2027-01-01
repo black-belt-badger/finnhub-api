@@ -137,7 +137,7 @@ hasEntryPoints package =
   null (foreignLibs package) && null (benchmarks package)
     && case (library package, subLibraries package, testSuites package, executables package) of
       (Just lib, [client], [suite], executables') ->
-        map toFilePath (exposedModules lib) == ["Finnhub"]
+        sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/Discovery", "Finnhub/Typed"]
           && map toFilePath (exposedModules client) == ["Finnhub/Client"]
           && case testInterface suite of
             TestSuiteExeV10 _ file -> file == "Spec.hs"
