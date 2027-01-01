@@ -11,6 +11,7 @@ import Data.Either (isLeft)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Finnhub
+import Replay (replaySpec)
 import Test.Hspec
 import Test.Hspec.Runner (Config (configFailOnPending), defaultConfig, hspecWith)
 import Test.QuickCheck (Property, property, (==>), (===))
@@ -22,6 +23,7 @@ main = hspecWith defaultConfig { configFailOnPending = True } $
 
 contracts :: Spec
 contracts = do
+  replaySpec
   describe "company-profile2" $ do
     it "keeps exactly one raw identifier" $ do
       ticker <- checked (symbol "SYN/TH")

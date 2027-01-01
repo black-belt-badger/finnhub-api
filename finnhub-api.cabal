@@ -44,7 +44,7 @@ test-suite contracts
     type: exitcode-stdio-1.0
     hs-source-dirs: test
     main-is: Spec.hs
-    other-modules: PublicExports, Traceability
+    other-modules: PublicExports, Replay, Traceability
     build-depends:
         finnhub-api,
         aeson >=2.2 && <2.3,
