@@ -1,10 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Finnhub.Internal.Typed
-  ( TypedPayload, typedValue, typedJSON, typedGet, textArg, optional, DateRange (..), dateArgs
+  ( TypedPayload, typedValue, typedJSON, typedGet, textArg, optional, DateRange (..), dateArgs, SymbolRows (..)
   ) where
 
-import Data.Aeson (Value)
+import Data.Aeson (FromJSON (parseJSON), Value, withObject, (.:?))
 import Data.Aeson.Types (Parser)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
@@ -42,3 +42,13 @@ data DateRange = DateRange Day Day
 
 dateArgs :: DateRange -> [(Text, QueryValue)]
 dateArgs (DateRange from to) = [("from", QueryDate from), ("to", QueryDate to)]
+
+-- | A provider envelope with an optional symbol and an optional row list.
+-- A present empty list and an absent or null list remain distinguishable.
+data SymbolRows a = SymbolRows
+  { rowsSymbol :: Maybe Text
+  , rows :: Maybe [a]
+  } deriving (Eq, Show)
+
+instance FromJSON a => FromJSON (SymbolRows a) where
+  parseJSON = withObject "symbol rows" $ \obj -> SymbolRows <$> obj .:? "symbol" <*> obj .:? "data"
