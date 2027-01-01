@@ -26,9 +26,42 @@ heading :: [Text]
 heading =
   [ "# REST operations"
   , ""
-  , "Each path is relative to the Finnhub `/api/v1` prefix. Request values are raw"
-  , "text. See [the offline requirements](../docs/requirements.md) for response"
-  , "classification and the [offline example](../examples/Main.hs) for usage."
+  , "Each path is relative to `/api/v1`. See [the offline requirements](../docs/requirements.md)"
+  , "for response classification and [the offline example](../examples/Main.hs) for usage."
+  , ""
+  , "## Building a query"
+  , ""
+  , "Pass `restOperation` an endpoint and a list of `(Text, QueryValue)` pairs."
+  , "Use `[]` for operations with no parameters. Omit optional keys to leave them"
+  , "out of the request. Unknown and duplicate keys fail validation."
+  , ""
+  , "```haskell"
+  , "{-# LANGUAGE OverloadedStrings #-}"
+  , "import Finnhub"
+  , ""
+  , "news = restOperation MarketNews [(\"category\", QueryText \"general\"), (\"minId\", QueryInteger 0)]"
+  , "latest = restOperation InsiderTransactions [(\"symbol\", QueryText \"\")]"
+  , "```"
+  , ""
+  , "The second query sends `symbol=` and omits `from` and `to`. Omitting `symbol` fails."
+  , ""
+  , "- `QueryText` takes raw `Text`. Use the exact spelling of listed choices."
+  , "  Avoid surrounding whitespace and control characters. Empty text is valid only where indicated."
+  , "- `QueryDate` takes a `Day` in years 1 through 9999 and renders it as `YYYY-MM-DD`."
+  , "- `QueryInteger` takes an `Int64`. Integer `from` and `to` are Unix seconds."
+  , "- `QueryBoolean` takes a `Bool`. An explicit `False` sends `false`."
+  , ""
+  , "## Regenerating this reference"
+  , ""
+  , "Run these commands from the repository root. Add `--check` before the output"
+  , "path to compare the generated text with the file without writing it."
+  , ""
+  , "```sh"
+  , "cabal build lib:finnhub-api"
+  , "cabal exec -- runghc -package=finnhub-api tools/RenderOperations.hs derived/operations.md"
+  , "```"
+  , ""
+  , "## Operation inventory"
   , ""
   , "| Operation | Method and path | Family | Builder | Request fields | Response | Access | Lifecycle | Offline evidence | Live evidence |"
   , "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
@@ -53,7 +86,9 @@ row contract = do
     , offlineEvidence contract
     , liveEvidence contract
     ] <> " |"
-  where code value = "`" <> value <> "`"
+
+code :: Text -> Text
+code value = "`" <> value <> "`"
 
 accessLabel :: Access -> Text
 accessLabel FreeWithinLimits = "Free within limits"
@@ -69,22 +104,35 @@ requestDocumentation identifier = case identifier of
   "global-filings-download" -> Right ("downloadFiling", "`documentId` in the query")
   "ai-chat" -> Right ("aiChat", "Ordered `messages` and optional explicit `stream: false` in a JSON body")
   "search-in-filing" -> Right ("searchInFiling", "`query` and `filingId` in a JSON body")
-  "technical-indicator" -> Right ("technicalIndicatorWithOptions", "Required symbol, resolution, interval, and indicator with optional named query options")
   _ -> case find ((== identifier) . operationId . restContract) restEndpoints of
     Nothing -> Left ("Missing request documentation for " <> identifier)
-    Just endpoint -> Right
-      ("restOperation " <> Text.pack (show endpoint), queryDocumentation (restQueryParameters endpoint) (restQueryRules endpoint))
+    Just endpoint ->
+      let fields = queryDocumentation (restQueryParameters endpoint) (restQueryRules endpoint)
+          builder = "restOperation " <> Text.pack (show endpoint)
+      in case endpoint of
+        TechnicalIndicator -> Right ("technicalIndicatorWithOptions", fields
+          <> ". Pass extra options as nonblank `(Text, Text)` pairs. Each key must be unique and distinct from these fields."
+          <> " Without options use " <> code builder <> ".")
+        _ -> Right (builder, fields)
 
 queryDocumentation :: [QueryParameter] -> [QueryRule] -> Text
 queryDocumentation [] _ = "None"
-queryDocumentation parameters rules = Text.intercalate ", " (map describe parameters)
-  <> if null rules then "" else ". " <> Text.intercalate ". " (map rule rules)
+queryDocumentation parameters rules = Text.intercalate ". "
+  (Text.intercalate ", " (map describe parameters) : ordering ++ map rule rules)
   where
-    describe parameter = "`" <> queryKey parameter <> "` (" <> presence parameter <> ")"
-    presence parameter = case queryKind parameter of
-      TextParameter True -> necessity parameter <> ", allows empty"
-      IntegerRange lower upper -> necessity parameter <> ", " <> bound lower <> "–" <> bound upper <> " inclusive"
-      _ -> necessity parameter
+    parameterNames = map queryKey parameters
+    ordering = ["When both are given, `from` ≤ `to`" | all (`elem` parameterNames) ["from", "to"]]
+    describe parameter = code (queryKey parameter) <> " (" <> necessity parameter
+      <> ", " <> valueType (queryKind parameter) <> ")"
+    valueType kind = case kind of
+      TextParameter False -> "`QueryText`"
+      TextParameter True -> "`QueryText`, allows `\"\"`"
+      ChoiceParameter choices -> "`QueryText`, one of " <> keysText choices
+      DateParameter -> "`QueryDate`"
+      IntegerParameter Nothing -> "`QueryInteger`"
+      IntegerParameter (Just lower) -> "`QueryInteger` ≥ " <> bound lower
+      IntegerRange lower upper -> "`QueryInteger`, " <> bound lower <> "–" <> bound upper <> " inclusive"
+      BooleanParameter -> "`QueryBoolean`"
     bound = Text.pack . show
     necessity parameter
       | queryRequired parameter = "required"
@@ -94,5 +142,6 @@ queryDocumentation parameters rules = Text.intercalate ", " (map describe parame
       ExactlyOne keys -> "Exactly one of " <> keysText keys
       AtMostOne keys -> "At most one of " <> keysText keys
       WhenChoice key value target choices ->
-        "With `" <> key <> "=" <> value <> "`, `" <> target <> "` accepts " <> keysText choices
-    keysText = Text.intercalate ", " . map (\key -> "`" <> key <> "`")
+        "With " <> code (key <> "=" <> value) <> ", " <> code target
+          <> " must be " <> Text.intercalate " or " (map code choices)
+    keysText = Text.intercalate ", " . map code
