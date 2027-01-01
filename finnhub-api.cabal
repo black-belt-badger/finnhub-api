@@ -1,0 +1,67 @@
+cabal-version: 3.0
+name: finnhub-api
+version: 0.1.0.0
+synopsis: Pure REST operation contracts for Finnhub
+description: Construct Finnhub REST requests and interpret supplied responses offline.
+category: Web
+license: BSD-3-Clause
+license-file: LICENSE
+build-type: Simple
+extra-source-files:
+    README.md
+    stack.yaml
+    stack.yaml.lock
+    docs/*.md
+    docs/traceability.tsv
+    derived/*.md
+    models/*.qnt
+    tools/RenderOperations.hs
+    tools/StorageChecks.hs
+
+common build-settings
+    default-language: Haskell2010
+    ghc-options: -Wall
+    build-depends: base >=4.20 && <4.21
+
+library
+    import: build-settings
+    hs-source-dirs: src
+    exposed-modules: Finnhub
+    other-modules:
+        Finnhub.Internal.Operation
+        Finnhub.Internal.Bounds
+        Finnhub.Internal.Rest
+        Finnhub.Internal.RestCatalog
+    build-depends:
+        aeson >=2.2 && <2.3,
+        bytestring >=0.12 && <0.13,
+        scientific >=0.3.10 && <0.4,
+        text >=2.1 && <2.2,
+        time >=1.12 && <1.15
+
+test-suite contracts
+    import: build-settings
+    type: exitcode-stdio-1.0
+    hs-source-dirs: test
+    main-is: Spec.hs
+    other-modules: PublicExports, Traceability
+    build-depends:
+        finnhub-api,
+        aeson >=2.2 && <2.3,
+        bytestring >=0.12 && <0.13,
+        Cabal >=3.12 && <3.15,
+        hspec >=2.11 && <2.12,
+        hspec-core >=2.11 && <2.12,
+        QuickCheck >=2.15 && <2.16,
+        template-haskell >=2.22 && <2.23,
+        text >=2.1 && <2.2,
+        time >=1.12 && <1.15
+
+executable finnhub-offline-example
+    import: build-settings
+    hs-source-dirs: examples
+    main-is: Main.hs
+    build-depends:
+        finnhub-api,
+        aeson >=2.2 && <2.3,
+        bytestring >=0.12 && <0.13
