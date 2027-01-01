@@ -58,6 +58,14 @@ International filing results use a text symbol when present. The in-filing
 search preserves the JSON value of `symbol`, whose type is unspecified, and
 uses the `documents` array to establish results.
 
+For stock, forex and crypto candles, each observed row needs a timestamp
+(`t`) and at least one price (`o`, `h`, `l` or `c`). Volume (`v`) is
+optional. Every supplied column must have the same length. A missing or
+null column supplies no values. For example, `{"t":[0],"c":[0]}` is an
+observation at price zero, while `{"t":[0]}` is retained as
+`InconclusiveWith`. Empty columns or `s: "no_data"` report explicit
+absence. Mixed lengths and nonempty columns with `no_data` are shape errors.
+
 An indicator observation requires numeric values for the requested series.
 The interpreter validates any supplied status and time arrays and retains
 additional series as supplied.
