@@ -26,7 +26,7 @@ common build-settings
 library
     import: build-settings
     hs-source-dirs: src
-    exposed-modules: Finnhub, Finnhub.Discovery, Finnhub.Events, Finnhub.Typed
+    exposed-modules: Finnhub, Finnhub.Discovery, Finnhub.Events, Finnhub.Fundamentals, Finnhub.Typed
     other-modules:
         Finnhub.Internal.Operation
         Finnhub.Internal.Bounds

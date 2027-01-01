@@ -2,18 +2,21 @@
 
 module TypedSpec (typedSpec) where
 
-import Data.Aeson (eitherDecodeStrict')
+import Data.Aeson (Value (..), eitherDecodeStrict', encode, object, (.=))
+import qualified Data.Aeson.KeyMap as Fields
 import Data.ByteString (ByteString)
+import qualified Data.ByteString.Lazy as Lazy
 import Data.Time.Calendar (fromGregorian)
-import Finnhub (Operation, Response (..), ResponseError (..), ValidationError, describeRequest,
+import Finnhub (Operation, Response (..), ResponseError (..), ValidationError (..), describeRequest,
                 interpretResponse, quoteCurrentPrice, requestQuery, stockQuote, symbol)
 import qualified Finnhub.Discovery as D
 import qualified Finnhub.Events as E
-import Finnhub.Typed (DateRange (..), TypedPayload, typedJSON, typedValue)
+import qualified Finnhub.Fundamentals as F
+import Finnhub.Typed (DateRange (..), SymbolRows (rows), TypedPayload, typedJSON, typedValue)
 import Test.Hspec
 
 typedSpec :: Spec
-typedSpec = discoverySpec >> eventsSpec
+typedSpec = discoverySpec >> eventsSpec >> fundamentalsSpec
 
 discoverySpec :: Spec
 discoverySpec = describe "typed discovery" $ do
@@ -130,3 +133,48 @@ eventsSpec = describe "typed news and calendars" $ do
       other -> expectationFailure (show other)
   where
     range = DateRange (fromGregorian 2024 2 29) (fromGregorian 2024 3 1)
+
+fundamentalsSpec :: Spec
+fundamentalsSpec = describe "typed company data" $ do
+  it "selects peer grouping and distinguishes a zero metric from absence" $ do
+    peers <- built (F.companyPeers "SYN" (Just F.BySubIndustry))
+    shouldBe (requestQuery (describeRequest peers)) [("symbol", "SYN"), ("grouping", "subIndustry")]
+    view peers "[\"OTHER\"]" >>= flip shouldBe ["OTHER"]
+    financials <- built (F.companyBasicFinancials "SYN")
+    financial <- view financials "{\"metric\":{\"custom\":0,\"missing\":null}}"
+    shouldBe (F.metrics financial >>= Fields.lookup "custom") (Just (Number 0))
+    shouldBe (F.metrics financial >>= Fields.lookup "missing") (Just Null)
+    shouldBe (F.metrics financial >>= Fields.lookup "absent") Nothing
+  it "keeps filing filters distinct and preserves a complete 250-row page" $ do
+    let filterFor scope = F.FilingFilter scope Nothing Nothing Nothing
+        row n = object ["accessNumber" .= String (if n == 250 then "last" else "other")]
+    latest <- built (F.filings (filterFor F.AllFilers))
+    issuer <- built (F.filings (filterFor (F.FilingCik "0000123456")))
+    selected <- built (F.filings (filterFor (F.FilingAccession "0000123456-26-000001")))
+    shouldBe (requestQuery (describeRequest latest)) []
+    shouldBe (requestQuery (describeRequest issuer)) [("cik", "0000123456")]
+    shouldBe (requestQuery (describeRequest selected)) [("accessNumber", "0000123456-26-000001")]
+    filings <- view latest (Lazy.toStrict (encode (map row [1 .. 250 :: Int])))
+    shouldBe (length filings) 250
+    shouldBe (map F.filingAccession (drop 249 filings)) [Just "last"]
+  it "preserves whole reported statements with their original concepts and units" $ do
+    operation <- built (F.financialsReported (F.ReportFilter (F.FilingSymbol "SYN")
+      (Just F.QuarterlyReports) Nothing Nothing))
+    shouldBe (requestQuery (describeRequest operation)) [("symbol", "SYN"), ("freq", "quarterly")]
+    let bytes = "{\"data\":[{\"quarter\":4,\"report\":{\"bs\":[{\"concept\":\"custom:Cash\",\"unit\":\"USD\",\"value\":0,\"extension\":true}]}}]}"
+        expected = eitherDecodeStrict' "{\"bs\":[{\"concept\":\"custom:Cash\",\"unit\":\"USD\",\"value\":0,\"extension\":true}]}"
+    report <- view operation bytes
+    shouldBe (fmap (map F.reportSections) (F.reportedRows report)) (Just [either (const Nothing) Just expected])
+  it "preserves the blank latest-insider query and the 100-row response" $ do
+    shouldBe (() <$ F.insiderTransactions (F.TransactionsFor "") Nothing Nothing) (Left (BlankInput "symbol"))
+    operation <- built (F.insiderTransactions F.LatestTransactions Nothing Nothing)
+    shouldBe (requestQuery (describeRequest operation)) [("symbol", "")]
+    let row n = object ["share" .= n, "transactionPrice" .= Number 0]
+    envelope <- view operation (Lazy.toStrict (encode (object ["data" .= map row [1 .. 100 :: Int]])))
+    shouldBe (fmap length (rows envelope)) (Just 100)
+    shouldBe (fmap (map F.insiderShares . drop 99) (rows envelope)) (Just [Just 100])
+    shouldBe (fmap (map F.insiderTransactionPrice . take 1) (rows envelope)) (Just [Just 0])
+    sentiment <- built (F.insiderSentiment "SYN" (DateRange (fromGregorian 2026 1 1) (fromGregorian 2026 2 1)))
+    dataRows <- view sentiment "{\"symbol\":\"SYN\",\"data\":[{\"month\":1,\"change\":null,\"mspr\":0}]}"
+    shouldBe (fmap (map F.sentimentChange) (rows dataRows)) (Just [Nothing])
+    shouldBe (fmap (map F.sentimentMspr) (rows dataRows)) (Just [Just 0])
