@@ -16,6 +16,7 @@ import Test.Hspec
 import Test.Hspec.Runner (Config (configFailOnPending), defaultConfig, hspecWith)
 import Test.QuickCheck (Property, property, (==>), (===))
 import Traceability (traceabilitySpec)
+import TypedSpec (typedSpec)
 
 main :: IO ()
 main = hspecWith defaultConfig { configFailOnPending = True } $
@@ -24,6 +25,7 @@ main = hspecWith defaultConfig { configFailOnPending = True } $
 contracts :: Spec
 contracts = do
   replaySpec
+  typedSpec
   describe "company-profile2" $ do
     it "keeps exactly one raw identifier" $ do
       ticker <- checked (symbol "SYN/TH")

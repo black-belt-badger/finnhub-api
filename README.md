@@ -62,3 +62,14 @@ and an optional retry budget. The execution deadline includes pacing and
 retry waits. A retry of an enabled GET takes another permit. For 429 and
 transient service errors, a valid `Retry-After` delay is honored within
 the configured cap. Longer delays leave the last HTTP error visible.
+
+## Typed discovery
+
+Import `Finnhub.Discovery` to search for instruments, list symbols by venue,
+or inspect market calendars and countries. Import `Finnhub.Typed` for
+`typedValue` and `typedJSON`. Typed views retain the original validated JSON.
+
+A typical search-to-quote flow starts with `searchSymbols "Acme" (Just "US")`.
+After interpreting the search response, take a `hitSymbol` from `matches`,
+check it with `symbol`, and pass it to `stockQuote`. The contract suite
+runs this flow with a synthetic `SYN.A` instrument and observes a zero price.
