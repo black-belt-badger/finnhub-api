@@ -4,14 +4,19 @@ module TypedSpec (typedSpec) where
 
 import Data.Aeson (eitherDecodeStrict')
 import Data.ByteString (ByteString)
+import Data.Time.Calendar (fromGregorian)
 import Finnhub (Operation, Response (..), ResponseError (..), ValidationError, describeRequest,
                 interpretResponse, quoteCurrentPrice, requestQuery, stockQuote, symbol)
 import qualified Finnhub.Discovery as D
-import Finnhub.Typed (TypedPayload, typedJSON, typedValue)
+import qualified Finnhub.Events as E
+import Finnhub.Typed (DateRange (..), TypedPayload, typedJSON, typedValue)
 import Test.Hspec
 
 typedSpec :: Spec
-typedSpec = describe "typed discovery" $ do
+typedSpec = discoverySpec >> eventsSpec
+
+discoverySpec :: Spec
+discoverySpec = describe "typed discovery" $ do
   it "searches for an exchange-specific symbol and builds its quote" $ do
     operation <- built (D.searchSymbols "Acme + Co" (Just "US"))
     shouldBe (requestQuery (describeRequest operation)) [("q", "Acme + Co"), ("exchange", "US")]
@@ -82,3 +87,46 @@ view operation bytes = typedValue <$> observed operation bytes
 isShapeFailure :: Either ResponseError a -> Bool
 isShapeFailure (Left (ResponseShapeMismatch _)) = True
 isShapeFailure _ = False
+
+eventsSpec :: Spec
+eventsSpec = describe "typed news and calendars" $ do
+  it "keeps article IDs, epoch seconds and inert links, and accepts an ID cursor" $ do
+    operation <- built (E.marketNews E.GeneralNews (Just 9007199254740993))
+    shouldBe (requestQuery (describeRequest operation))
+      [("category", "general"), ("minId", "9007199254740993")]
+    articles <- view operation "[{\"id\":9007199254740994,\"datetime\":0,\"url\":\"https://example.invalid/story\"}]"
+    shouldBe (map E.articleId articles) [Just 9007199254740994]
+    shouldBe (map E.articleTimestampSeconds articles) [Just 0]
+    shouldBe (map E.articleUrl articles) [Just "https://example.invalid/story"]
+    company <- built (E.companyNews "SYN" range)
+    case interpretResponse company 200 "[]" of
+      Right (ExplicitNoData payload) -> shouldBe (typedValue payload) []
+      other -> expectationFailure (show other)
+  it "joins an earnings event to surprise history by complete fiscal keys" $ do
+    calendar <- built (E.earningsCalendar (E.EarningsFilter Nothing Nothing (Just "SYN") (Just False)))
+    shouldBe (requestQuery (describeRequest calendar)) [("symbol", "SYN"), ("international", "false")]
+    events <- view calendar "{\"earningsCalendar\":[{\"symbol\":\"SYN\",\"year\":2026,\"quarter\":4,\"epsEstimate\":0,\"epsActual\":null}]}"
+    operation <- built (E.companyEarnings "SYN" (Just 4))
+    shouldBe (requestQuery (describeRequest operation)) [("symbol", "SYN"), ("limit", "4")]
+    history <- view operation "[{\"symbol\":\"SYN\",\"year\":2026,\"quarter\":4,\"actual\":0},{\"symbol\":\"SYN\",\"year\":2026,\"quarter\":3,\"actual\":null}]"
+    let joined = [ (E.eventEpsActual event, E.eventEpsEstimate event, E.surpriseActual surprise)
+                 | event <- maybe [] id (E.earningsEvents events)
+                 , Just ticker <- [E.eventSymbol event], Just year <- [E.eventYear event]
+                 , Just quarter <- [E.eventQuarter event], surprise <- history
+                 , (Just ticker, Just year, Just quarter) ==
+                     (E.surpriseSymbol surprise, E.surpriseYear surprise, E.surpriseQuarter surprise) ]
+    shouldBe joined [(Nothing, Just 0, Just 0)]
+    shouldBe (map E.surpriseActual history) [Just 0, Nothing]
+  it "preserves zero recommendation counts and IPO price ranges" $ do
+    recs <- built (E.recommendationTrends "SYN")
+    rows <- view recs "[{\"symbol\":\"SYN\",\"hold\":0}]"
+    shouldBe (map E.recommendationHold rows) [Just 0]
+    ipo <- built (E.ipoCalendar range)
+    shouldBe (requestQuery (describeRequest ipo)) [("from", "2024-02-29"), ("to", "2024-03-01")]
+    calendar <- view ipo "{\"ipoCalendar\":[{\"price\":\"12.50-15.00\",\"symbol\":\"SYN\"}]}"
+    shouldBe (fmap (map E.ipoPriceDescription) (E.ipoEvents calendar)) (Just [Just "12.50-15.00"])
+    case interpretResponse ipo 200 "{\"ipoCalendar\":[]}" of
+      Right (ExplicitNoData payload) -> shouldBe (E.ipoEvents (typedValue payload)) (Just [])
+      other -> expectationFailure (show other)
+  where
+    range = DateRange (fromGregorian 2024 2 29) (fromGregorian 2024 3 1)
