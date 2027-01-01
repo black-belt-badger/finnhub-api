@@ -43,6 +43,7 @@ jobs:
           cd "$RUNNER_TEMP"/sdist/stack/finnhub-api-*/
           stack --system-ghc --no-install-ghc --lock-file error-on-write test --haddock --no-haddock-deps
           stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-offline-example
+          stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-http-example
 
       - name: Test the Cabal distribution and run both migrations
         run: |
@@ -54,3 +55,4 @@ jobs:
           printf '%s\n' 'active-repositories: :none' 'offline: True' > "$CABAL_CONFIG"
           cabal test --offline --package-db="$snapshot_db" --enable-tests --test-show-details=direct
           cabal run --offline --package-db="$snapshot_db" finnhub-offline-example
+          cabal run --offline --package-db="$snapshot_db" finnhub-http-example

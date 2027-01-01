@@ -128,17 +128,21 @@ validate readme package reqText manifestText registered = do
 componentNames :: PackageDescription -> [T.Text]
 componentNames package =
   [ "library" | Just _ <- [library package] ] ++
+  [ "transport" | [_] <- [subLibraries package] ] ++
   map (T.pack . prettyShow . testName) (testSuites package) ++
   map (T.pack . prettyShow . exeName) (executables package)
 
 hasEntryPoints :: PackageDescription -> Bool
 hasEntryPoints package =
-  null (subLibraries package) && null (foreignLibs package) && null (benchmarks package)
-    && case (library package, testSuites package, executables package) of
-      (Just lib, [suite], [exe]) -> map toFilePath (exposedModules lib) == ["Finnhub"]
-        && case testInterface suite of
-          TestSuiteExeV10 _ file -> file == "Spec.hs" && modulePath exe == "Main.hs"
-          _ -> False
+  null (foreignLibs package) && null (benchmarks package)
+    && case (library package, subLibraries package, testSuites package, executables package) of
+      (Just lib, [client], [suite], executables') ->
+        map toFilePath (exposedModules lib) == ["Finnhub"]
+          && map toFilePath (exposedModules client) == ["Finnhub/Client"]
+          && case testInterface suite of
+            TestSuiteExeV10 _ file -> file == "Spec.hs"
+              && sort (map modulePath executables') == ["HttpQuote.hs", "Main.hs"]
+            _ -> False
       _ -> False
 
 readRequirements :: T.Text -> Check [Requirement]
@@ -218,6 +222,8 @@ operations =
 components :: [Entry]
 components =
   [ Entry "component" "library" "API" "public-api" "Finnhub"
+  , Entry "component" "transport" "API" "http-transport" "Finnhub.Client"
+  , Entry "component" "finnhub-http-example" "Example" "loopback-example" "Main"
   , Entry "component" "contracts" "API" "offline-witnesses" "Main"
   , Entry "component" "finnhub-offline-example" "Example" "installed-example" "Main"
   ]
