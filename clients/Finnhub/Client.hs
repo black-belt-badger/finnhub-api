@@ -8,11 +8,13 @@ module Finnhub.Client
   , ClientConfig (..)
   , ClientError (..)
   , withClient
+  , supportedHttpContracts
   , execute
   ) where
 
 import Control.Exception (bracket, try)
 import qualified Data.ByteString as Bytes
+import qualified Data.Text as Text
 import Data.Text.Encoding (encodeUtf8)
 import qualified Finnhub as F
 import qualified Network.HTTP.Client as HTTP
@@ -35,6 +37,7 @@ data Client = Client HTTP.Manager HTTP.Request
 
 data ClientError
   = InvalidConfiguration
+  | ReservedTokenQuery
   | UnsupportedOperation
   | TransportFailure
   | RejectedResponse F.ResponseError
@@ -63,12 +66,30 @@ withClient config use
       Loopback port | port >= 1 && port <= 65535 -> Just ("127.0.0.1", port, False)
       Loopback _ -> Nothing
 
+-- | The 28 listed GET operations in this client's initial scope.
+supportedHttpContracts :: [F.Contract]
+supportedHttpContracts = filter enabled F.supportedContracts
+
+enabled :: F.Contract -> Bool
+enabled contract =
+  F.method contract == F.GET && F.lifecycle contract == F.Listed
+    && F.access contract `elem` [F.FreeWithinLimits, F.AccessUnconfirmed]
+    && F.operationId contract `elem`
+      [ "company-profile2", "quote", "fda-committee-meeting-calendar"
+      , "stock-lobbying", "stock-usa-spending", "stock-uspto-patent", "stock-visa-application"
+      , "crypto-exchanges", "crypto-symbols", "country", "forex-exchanges", "forex-symbols"
+      , "earnings-calendar", "company-earnings", "recommendation-trends", "ipo-calendar"
+      , "company-news", "market-news", "symbol-search", "filings", "financials-reported"
+      , "insider-sentiment", "insider-transactions", "market-holiday", "market-status"
+      , "company-basic-financials", "company-peers", "stock-symbols"
+      ]
+
 -- | Execute an enabled operation and classify the response using its pure
 -- interpreter. Transport errors omit exception details and request headers.
 execute :: Client -> F.Operation a -> IO (Either ClientError (F.Response a))
 execute (Client manager base) operation
-  | F.method contract /= F.GET || F.operationId contract /= "quote" =
-      pure (Left UnsupportedOperation)
+  | any ((== "token") . Text.toCaseFold . fst) (F.requestQuery request) = pure (Left ReservedTokenQuery)
+  | not (enabled contract) = pure (Left UnsupportedOperation)
   | otherwise = do
       result <- try (HTTP.httpLbs outgoing manager)
       pure $ case result of

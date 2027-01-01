@@ -50,7 +50,7 @@ outside this package.
 
 Depend on `finnhub-api:transport` to import `Finnhub.Client`. Use
 `withClient` to share a connection manager across calls and `execute` with
-a typed operation. The transport currently enables quote. The
+a typed operation. The transport enables the 28 initial listed GETs. The
 `FinnhubHTTPS` endpoint sends the token in the request header. For a local
 demonstration, `cabal run finnhub-http-example` starts a loopback peer,
 uses a synthetic token and checks the resulting requests and responses.
