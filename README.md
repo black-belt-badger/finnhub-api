@@ -100,7 +100,9 @@ consumer backed by a loopback WebSocket peer.
 
 Trade, news and press-release subscriptions can share one session. Pass the
 bare symbol to `newsSubscription` or `pressReleaseSubscription` to generate
-the respective `-news` or `-pr` command suffix. News requires Premium access
+the respective `subscribe-news` or `subscribe-pr` command type.
+Unsubscribe uses `unsubscribe-news` or `unsubscribe-pr`. All commands send
+the symbol unchanged. News requires Premium access
 for supported US and Canadian markets. Press releases require Enterprise.
 [News stream](https://finnhub.io/docs/api/websocket-news) · [Press-release stream](https://finnhub.io/docs/api/websocket-press-releases)
 
