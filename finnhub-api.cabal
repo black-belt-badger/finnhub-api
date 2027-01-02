@@ -49,7 +49,7 @@ test-suite contracts
     hs-source-dirs: test
     ghc-options: -threaded
     main-is: Spec.hs
-    other-modules: AccountRehearsalSpec, AdditionalViews, EnterpriseDataSpec, FundDataSpec, CompanyDataSpec, AnalystSpec, MarketDataSpec, CoverageSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, ReferenceListsSpec, Replay, RepresentationsSpec, StatementsSpec, StreamSpec, Traceability, TypedSpec
+    other-modules: AccountRehearsalSpec, AccountScopeSpec, AdditionalViews, EnterpriseDataSpec, FundDataSpec, CompanyDataSpec, AnalystSpec, MarketDataSpec, CoverageSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, ReferenceListsSpec, Replay, RepresentationsSpec, StatementsSpec, StreamSpec, Traceability, TypedSpec
     build-depends:
         finnhub-api,
         finnhub-api:transport,
@@ -64,7 +64,8 @@ test-suite contracts
         QuickCheck >=2.15 && <2.16,
         template-haskell >=2.22 && <2.23,
         text >=2.1 && <2.2,
-        time >=1.12 && <1.15
+        time >=1.12 && <1.15,
+        websockets
 
 executable finnhub-offline-example
     import: build-settings
@@ -80,7 +81,7 @@ library transport
     visibility: public
     hs-source-dirs: clients
     exposed-modules: Finnhub.Account.Rehearsal, Finnhub.Client, Finnhub.Stream.Session
-    other-modules: Finnhub.Client.Pacing
+    other-modules: Finnhub.Account.Budget, Finnhub.Client.Pacing
     build-depends:
         finnhub-api,
         aeson,

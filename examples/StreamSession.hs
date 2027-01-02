@@ -113,6 +113,7 @@ mixedExample = do
   news <- checked (newsSubscription "SYN")
   press <- checked (pressReleaseSubscription "SYN")
   closed <- newEmptyMVar
+  aliasRead <- newEmptyMVar
   let tradeWire = "{\"type\":\"trade\",\"data\":[{\"s\":\"SYN\",\"p\":0,\"t\":3,\"v\":0}]}" :: ByteString
       newsWire = "{\"type\":\"news\",\"data\":[{\"urlId\":11,\"related\":\"OTHER, SYN\"}]}" :: ByteString
       pressWire = "{\"type\":\"pr\",\"data\":[{\"symbol\":\"SYN,OTHER\"}]}" :: ByteString
@@ -125,6 +126,7 @@ mixedExample = do
           WS.sendTextData conn ("{\"type\":\"pr\",\"data\":[{\"datetime\":\"wrong\"}]}" :: ByteString)
           expectWire conn "SYN" "unsubscribe-news"
           mapM_ (WS.sendTextData conn) [newsWire, aliasWire]
+          takeMVar aliasRead
         serve listener $ \conn -> do
           mapM_ (expectWire conn "SYN") ["subscribe", "subscribe-pr"]
           mapM_ (WS.sendTextData conn) [newsWire, tradeWire, pressWire]
@@ -151,6 +153,7 @@ mixedExample = do
       readDelivery session >>= \value -> assert (value == Right (MalformedFrame InvalidFrameShape)) "malformed release"
       expectChange True (unsubscribe session news)
       expectPress session (Just "https://example.invalid/release")
+      putMVar aliasRead ()
       expectTrades session ["SYN"]
       expectPress session Nothing
       expectChange True (unsubscribe session press)

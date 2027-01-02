@@ -5,7 +5,8 @@ module Finnhub.Stream.Session
   ( SessionManager, newSessionManager
   , Endpoint (..), SessionConfig (..), defaultSessionConfig
   , Session, SessionError (..), Delivery (..)
-  , withSession, subscribe, unsubscribe, readDelivery, tryReadDelivery
+  , ScopeError (..), StreamGrant, grantSubscription, StreamScope, newStreamScope, withAccountSession
+  , withSession, subscribe, unsubscribe, readDelivery, readDeliveryWithin, tryReadDelivery
   ) where
 
 import Control.Concurrent (threadDelay)
@@ -19,9 +20,16 @@ import qualified Data.ByteString.Char8 as Char8
 import qualified Data.ByteString.Lazy as Lazy
 import Data.IORef (atomicModifyIORef', newIORef, writeIORef)
 import Data.Int (Int64)
+import Data.Map.Strict (Map)
+import qualified Data.Map.Strict as Map
 import Data.Set (Set)
 import qualified Data.Set as Set
+import Data.Text (Text)
 import qualified Data.Text as Text
+import Data.Char (isControl)
+import Data.Time (UTCTime)
+import Finnhub.Account.Budget
+import Finnhub.Client.Pacing (Clock)
 import Finnhub.Stream
 import qualified Network.Connection as Connection
 import Network.HTTP.Types.URI (urlEncode)
@@ -58,17 +66,52 @@ defaultSessionConfig :: Endpoint -> ByteString -> SessionConfig
 defaultSessionConfig destination key =
   SessionConfig destination key 50 32 (1024 * 1024) 5000000 3 250000
 
+-- | Approval binds a market label to an exact family and wire symbol.
+data StreamGrant = StreamGrant Text Subscription
+
+grantSubscription :: Text -> Subscription -> Either ScopeError StreamGrant
+grantSubscription market target
+  | Text.null market || Text.strip market /= market || Text.any isControl market = Left InvalidScope
+  | otherwise = Right (StreamGrant market target)
+
+-- | Dial attempts, including the first connection and every reconnect,
+-- consume the same budget even when a session is reopened.
+data StreamScope = StreamScope SessionConfig Budget [StreamGrant]
+
+newStreamScope :: Clock -> SessionConfig -> UTCTime -> Int -> [StreamGrant] -> IO (Either ScopeError StreamScope)
+newStreamScope _ _ _ _ [] = pure (Left InvalidScope)
+newStreamScope clock config expiry attempts grants = do
+  budget <- newBudget clock expiry attempts
+  pure (fmap (\limit -> StreamScope config limit grants) budget)
+
+withAccountSession
+  :: SessionManager -> StreamScope -> Text -> (Session -> IO a) -> IO (Either SessionError a)
+withAccountSession manager (StreamScope config budget grants) market use
+  | Set.null allowed = pure (Left SubscriptionNotPermitted)
+  | otherwise = do
+      lifetime <- remainingMicros budget
+      if lifetime == 0 then pure (Left (StreamScopeError ScopeExpired))
+        else withSessionPolicy (Just budget) (`Set.member` allowed) manager config use
+  where
+    allowed = Set.fromList [target | StreamGrant label target <- grants, label == market]
+
+type Subscriptions = Map Subscription Integer
+
 data Session = Session
-  { desired :: TVar (Set Subscription)
-  , pending :: TBQueue Delivery
+  { desired :: TVar Subscriptions
+  , nextGeneration :: TVar Integer
+  , pending :: TBQueue (Subscriptions, Delivery)
   , finished :: TMVar SessionError
   , capacity :: Int
+  , allowedSubscription :: Subscription -> Bool
   }
 
 data SessionError
   = InvalidSessionConfig
   | KeyAlreadyInUse
   | SubscriptionLimitReached
+  | SubscriptionNotPermitted
+  | StreamScopeError ScopeError
   | ReconnectLimitReached
   | SessionEnded
   deriving (Eq, Show)
@@ -81,14 +124,23 @@ data Delivery = StreamData StreamEvent | MalformedFrame FrameError
 -- peer sees them, since the wire protocol has no subscription acknowledgement.
 withSession
   :: SessionManager -> SessionConfig -> (Session -> IO a) -> IO (Either SessionError a)
-withSession (SessionManager active) config use
+withSession manager config = withSessionPolicy Nothing permits manager config
+  where
+    permits target = case endpoint config of
+      FinnhubWSS -> subscriptionFamily target == Trades
+      LocalWebSocket _ -> True
+
+withSessionPolicy
+  :: Maybe Budget -> (Subscription -> Bool)
+  -> SessionManager -> SessionConfig -> (Session -> IO a) -> IO (Either SessionError a)
+withSessionPolicy budget permits (SessionManager active) config use
   | not valid = pure (Left InvalidSessionConfig)
   | otherwise = bracket reserve release $ \reserved ->
       if not reserved then pure (Left KeyAlreadyInUse) else do
-        session <- atomically $ Session <$> newTVar Set.empty
+        session <- atomically $ Session <$> newTVar Map.empty <*> newTVar 0
           <*> newTBQueue (fromIntegral (queueCapacity config)) <*> newEmptyTMVar
-          <*> pure (maxSubscriptions config)
-        Right <$> withAsync (runSession config session `finally` finish session SessionEnded)
+          <*> pure (maxSubscriptions config) <*> pure permits
+        Right <$> withAsync (runSession budget config session `finally` finish session SessionEnded)
           (const (use session))
   where
     key = token config
@@ -108,26 +160,28 @@ withSession (SessionManager active) config use
         LocalWebSocket port -> port > 0 && port <= 65535
 
 subscribe, unsubscribe :: Session -> Subscription -> IO (Either SessionError Bool)
-subscribe session target = changeSubscriptions session $ \current ->
-  if Set.member target current then Right current
-  else if Set.size current >= capacity session then Left SubscriptionLimitReached
-  else Right (Set.insert target current)
+subscribe session target
+  | not (allowedSubscription session target) = pure (Left SubscriptionNotPermitted)
+  | otherwise = changeSubscriptions session $ \current ->
+      if Map.member target current then pure (Right False)
+      else if Map.size current >= capacity session then pure (Left SubscriptionLimitReached)
+      else do
+        generation <- readTVar (nextGeneration session)
+        writeTVar (nextGeneration session) (generation + 1)
+        writeTVar (desired session) (Map.insert target generation current)
+        pure (Right True)
 
-unsubscribe session target = changeSubscriptions session (Right . Set.delete target)
+unsubscribe session target = changeSubscriptions session $ \current -> do
+  writeTVar (desired session) (Map.delete target current)
+  pure (Right (Map.member target current))
 
 changeSubscriptions
-  :: Session -> (Set Subscription -> Either SessionError (Set Subscription)) -> IO (Either SessionError Bool)
+  :: Session -> (Subscriptions -> STM (Either SessionError Bool)) -> IO (Either SessionError Bool)
 changeSubscriptions session change = atomically $ do
   terminal <- tryReadTMVar (finished session)
   case terminal of
     Just reason -> pure (Left reason)
-    Nothing -> do
-      current <- readTVar (desired session)
-      case change current of
-        Left err -> pure (Left err)
-        Right updated -> do
-          unless (updated == current) (writeTVar (desired session) updated)
-          pure (Right (updated /= current))
+    Nothing -> readTVar (desired session) >>= change
 
 -- | Wait for a frame or for the session to finish. Buffered rows for
 -- subscriptions that have since been removed are discarded.
@@ -137,6 +191,11 @@ readDelivery session = do
   case value of
     Nothing -> readDelivery session
     Just result -> pure result
+
+-- | Wait for at most the specified number of microseconds. A quiet
+-- interval has no implication about remote entitlement or market activity.
+readDeliveryWithin :: Int -> Session -> IO (Maybe (Either SessionError Delivery))
+readDeliveryWithin micros session = timeout micros (readDelivery session)
 
 -- | Poll without waiting. Nothing represents a quiet stream.
 tryReadDelivery :: Session -> IO (Maybe (Either SessionError Delivery))
@@ -149,10 +208,12 @@ receiveQueued session blocking = do
       `orElse` (Just . Left <$> readTMVar (finished session))
       `orElse` if blocking then retry else pure Nothing
     case item of
-      Just (Right value) -> do
+      Just (Right (snapshot, value)) -> do
         targets <- readTVar (desired session)
-        pure (Just (Right <$> eligible targets value))
-      _ -> pure (Just item)
+        let current = Map.keysSet (Map.filterWithKey (\target generation -> Map.lookup target targets == Just generation) snapshot)
+        pure (Just (Right <$> eligible current value))
+      Just (Left reason) -> pure (Just (Just (Left reason)))
+      Nothing -> pure (Just Nothing)
   case result of
     Nothing -> receiveQueued session blocking
     Just item -> pure item
@@ -160,13 +221,23 @@ receiveQueued session blocking = do
 finish :: Session -> SessionError -> IO ()
 finish session reason = atomically (void (tryPutTMVar (finished session) reason))
 
-runSession :: SessionConfig -> Session -> IO ()
-runSession config session = connect (reconnectAttempts config)
+runSession :: Maybe Budget -> SessionConfig -> Session -> IO ()
+runSession budget config session = case budget of
+  Nothing -> connect (reconnectAttempts config)
+  Just limit -> do
+    lifetime <- remainingMicros limit
+    if lifetime == 0 then expire
+      else race_ (threadDelay lifetime >> expire) (connect (reconnectAttempts config))
   where
+    expire = finish session (StreamScopeError ScopeExpired)
     connect retries = do
-      _ <- tryNetwork (openConnection config (connected config session))
-      if retries == 0 then finish session ReconnectLimitReached
-        else threadDelay (reconnectDelayMicros config) >> connect (retries - 1)
+      permit <- maybe (pure (Right ())) claimAttempt budget
+      case permit of
+        Left err -> finish session (StreamScopeError err)
+        Right () -> do
+          _ <- tryNetwork (openConnection config (connected config session))
+          if retries == 0 then finish session ReconnectLimitReached
+            else threadDelay (reconnectDelayMicros config) >> connect (retries - 1)
 
 openConnection :: SessionConfig -> WS.ClientApp () -> IO ()
 openConnection config use = do
@@ -204,16 +275,19 @@ openConnection config use = do
     writeChunk socket = mapM_ (mapM_ (Connection.connectionPut socket) . Lazy.toChunks)
 
 connected :: SessionConfig -> Session -> WS.Connection -> IO ()
-connected config session ws = race_ (syncSubscriptions Set.empty) receive
-  `finally` void (tryNetwork (timeout 250000 (WS.sendClose ws ("Session ended" :: ByteString))))
+connected config session ws = do
+  atomically (void (flushTBQueue (pending session)))
+  race_ (syncSubscriptions Map.empty) receive
+    `finally` void (tryNetwork (timeout 250000 (WS.sendClose ws ("Session ended" :: ByteString))))
   where
     syncSubscriptions sent = do
       target <- atomically $ do
         current <- readTVar (desired session)
         if current == sent then retry else pure current
       sentAll <- timeout (handshakeTimeoutMicros config) $ do
-        mapM_ (WS.sendTextData ws . encodeCommand . Unsubscribe) (Set.difference sent target)
-        mapM_ (WS.sendTextData ws . encodeCommand . Subscribe) (Set.difference target sent)
+        let changed from to = Map.keys (Map.filterWithKey (\key generation -> Map.lookup key to /= Just generation) from)
+        mapM_ (WS.sendTextData ws . encodeCommand . Unsubscribe) (changed sent target)
+        mapM_ (WS.sendTextData ws . encodeCommand . Subscribe) (changed target sent)
       mapM_ (const (syncSubscriptions target)) sentAll
     receive = do
       bytes <- WS.receiveData ws
@@ -224,22 +298,24 @@ connected config session ws = race_ (syncSubscriptions Set.empty) receive
               event -> event)
       atomically $ do
         targets <- readTVar (desired session)
-        mapM_ (writeTBQueue (pending session)) (eligible targets delivery)
+        mapM_ (writeTBQueue (pending session) . (,) targets) (eligible (Map.keysSet targets) delivery)
       receive
 
 eligible :: Set Subscription -> Delivery -> Maybe Delivery
 eligible targets (StreamData event) = case event of
-  TradeBatch trades -> filterBatch TradeBatch (matches tradeSubscription . tradeSymbol) trades
-  NewsBatch news -> filterBatch NewsBatch (matchesAny newsSubscription . newsRelated) news
+  TradeBatch trades -> filterBatch Trades TradeBatch (matches tradeSubscription . tradeSymbol) trades
+  NewsBatch news -> filterBatch News NewsBatch (matchesAny newsSubscription . newsRelated) news
   PressReleaseBatch releases ->
-    filterBatch PressReleaseBatch (matchesAny pressReleaseSubscription . pressSymbols) releases
+    filterBatch PressReleases PressReleaseBatch (matchesAny pressReleaseSubscription . pressSymbols) releases
+  AmbiguousNews | not (hasFamily News || hasFamily PressReleases) -> Nothing
   _ -> Just (StreamData event)
   where
+    hasFamily family = any ((== family) . subscriptionFamily) targets
     matches build symbol = either (const False) (`Set.member` targets) (build symbol)
     matchesAny build = maybe False (any (matches build . Text.strip) . Text.splitOn ",")
-    filterBatch batch keep items =
+    filterBatch family batch keep items =
       let kept = filter keep items
-      in if null kept && not (null items) then Nothing else Just (StreamData (batch kept))
+      in if null kept && (not (null items) || not (hasFamily family)) then Nothing else Just (StreamData (batch kept))
 eligible _ delivery = Just delivery
 
 -- Synchronous failures may contain a request URL with the API token.
