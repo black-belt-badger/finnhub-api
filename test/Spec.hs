@@ -12,6 +12,7 @@ import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Finnhub
 import Replay (replaySpec)
+import StreamSpec (streamSpec)
 import Test.Hspec
 import Test.Hspec.Runner (Config (configFailOnPending), defaultConfig, hspecWith)
 import Test.QuickCheck (Property, property, (==>), (===))
@@ -25,6 +26,7 @@ main = hspecWith defaultConfig { configFailOnPending = True } $
 contracts :: Spec
 contracts = do
   replaySpec
+  streamSpec
   typedSpec
   describe "company-profile2" $ do
     it "keeps exactly one raw identifier" $ do

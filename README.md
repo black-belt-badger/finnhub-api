@@ -76,3 +76,11 @@ runs this flow with a synthetic `SYN.A` instrument and observes a zero price.
 
 See the [typed GET reference](docs/typed-get.md) for all 28 builders,
 the earnings and filings examples, and access evidence.
+
+## Trade streams
+
+`Finnhub.Stream` constructs subscribe and unsubscribe commands and decodes
+incoming frames without I/O. A zero-volume row can represent a price update.
+Timestamps are Unix milliseconds. Trade batches retain arrival order and
+original fields. A quiet connection supplies no frame. A received
+`TradeBatch []` is an explicit empty batch. [Finnhub trade stream](https://finnhub.io/docs/api/websocket-trades)
