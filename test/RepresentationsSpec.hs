@@ -45,13 +45,18 @@ representationsSpec = describe "guide-linked REST modes" $ do
                  , ("limit", QueryInteger 1), ("skip", QueryInteger 0)]
               ++ [("exchange", QueryText "trace") | route == BondTick]
           build format = restOperation route (args ++ [("format", QueryText format)])
+          response
+            | route == StockNbbo = "{\"count\":1,\"a\":[1],\"b\":[0],\"t\":[1]}"
+            | otherwise = "{\"count\":1,\"p\":[0],\"t\":[1]}"
           server listener = Peer.serve listener $ \connection request -> do
             Peer.requestPath request `shouldBe` path
             lookup "format" (Peer.requestParameters request) `shouldBe` Just (Just "json")
-            Peer.reply connection "200 OK" [] "{}"
+            Peer.reply connection "200 OK" [("Content-Type","application/json")] response
       either (const True) (const False) (build "csv") `shouldBe` True
       operation <- either (fail . show) pure (build "json")
       Peer.withPeer server $ \port -> do
         actual <- HTTP.withLocalClient HTTP.defaultClientPolicy HTTP.systemClock
           (HTTP.ClientConfig (HTTP.Loopback port) "test-only") $ \client -> HTTP.execute client operation
-        actual `shouldBe` Right (Right Inconclusive)
+        case actual of
+          Right (Right (Observed _)) -> pure ()
+          other -> expectationFailure (show other)
