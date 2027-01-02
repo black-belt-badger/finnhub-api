@@ -73,3 +73,17 @@ Use `withLocalClient` to exercise these through a loopback peer.
 The standard HTTP client rejects all seven. Their tier, supported
 representation and pagination remain unverified. These paths are tracked
 outside the 117 Swagger operations.
+
+## Archive and format modes
+
+| Input | Evidence | Library behavior |
+| --- | --- | --- |
+| US spending with symbol and dates | Swagger JSON contract | Existing typed award lookup |
+| US spending with `fileId` | [Guide archive links](https://finnhub.io/docs/api/stock-usa-spending) | `spendingArchive` supports the five linked selectors through a loopback client. The size cap, status handling and redirect refusal apply to the opaque body. |
+| Stock ticks, NBBO and bond ticks with `format=json` | [Ticks](https://finnhub.io/docs/api/stock-tick), [NBBO](https://finnhub.io/docs/api/stock-nbbo) and [bond ticks](https://finnhub.io/docs/api/bond-tick) show this value in examples | Optional explicit JSON via the existing `restOperation` builders. The ordinary typed request can still omit it. |
+| FX and crypto candles with a format selector, and other tick formats | [Python SDK](https://github.com/Finnhub-Stock-API/finnhub-python/blob/e1e7eb9cc43bf7364455b1208836c2786a525219/finnhub/client.py) exposes a format parameter | Current catalog keeps the declared candle inputs. Additional representations need provider contract evidence. |
+| Price metrics with `date` | Python SDK sends a date omitted from Swagger | The symbol-only contract remains the supported mode. |
+
+The archive is excluded from the standard HTTP scope. Provider media type,
+retention and access evidence are pending. The archive selector is one mode
+of an existing path and does not increase the Swagger route count.
