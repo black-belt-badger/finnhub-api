@@ -228,6 +228,7 @@ components =
   , Entry "component" "finnhub-stream-example" "Example" "loopback-stream" "Main"
   , Entry "component" "contracts" "API" "offline-witnesses" "Main"
   , Entry "component" "finnhub-offline-example" "Example" "installed-example" "Main"
+  , Entry "component" "finnhub-typed-results-example" "Example" "installed-example" "Main"
   ]
 
 -- Each group lists top-level bindings. Constructors and field selectors
