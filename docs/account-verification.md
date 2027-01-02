@@ -80,3 +80,51 @@ before making any provider calls. If the grant is denied, unresolved or
 expired, record that outcome and keep using the pure contracts locally.
 Each additional product, including international filings, needs its own
 confirmed scope. [Finnhub enterprise pricing](https://finnhub.io/pricing-startups-and-enterprise)
+
+## Plan and run bounded batches
+
+Run the installed `finnhub-account-verification --dry-run` example to
+print five synthetic US REST batches plus a one-connection trade check.
+It shows the exact route, query, market and window, request and dial caps,
+timeouts, body limit, and stop conditions. It also lists the 15
+unconfirmed candidates separately. The five bounded REST batches cover
+all 13 positive Free rows. Their first batch is identical to the
+three-operation rehearsal. Follow-on dates are relative to the supplied
+as-of day. The batch library never treats a pricing label as account
+confirmation.
+
+Use `planFreeBatch` with the approved US symbol and review the value
+returned by `describeBatch`. The library also accepts an individually
+confirmed candidate using `planConfirmedCandidate`, with a recorded
+evidence reference and exact operation. Generic candidate success with
+insufficient identity evidence remains inconclusive. The separate
+`planTradeCheck` is one exact US trade subscription, one connection
+attempt, and a five-second observation. A quiet socket is its own outcome.
+
+The command-line example supports `--loopback PORT` for the first batch
+and has no production mode. For an authorized real account session,
+`approveBatch` binds a reviewed plan to its destination and expiry.
+Pass that approval once to `runApprovedBatch` with a credential
+supplier. The supplier is invoked only for an unexpired, unused
+production approval. Keep the token and the returned receipts private.
+Loopback runs use a fixed synthetic token and exercise the same runner.
+The current production destination uses Finnhub's public HTTPS and WSS
+hosts. A provider-supplied development environment would need an
+explicit client endpoint.
+
+The runner sends no retries and stops after the first rejection,
+including identity or market mismatch, authorization failure, quota
+denial, timeout, malformed response or unsupported route. A valid
+explicit no-data result can advance a batch. A decoded response needs
+enough expected identity and substance to establish a matched
+observation. Where the response lacks that evidence the receipt remains
+inconclusive. For stream handshakes and sanitized provider errors, a
+generic rejection may be the only available evidence.
+
+The [release support matrix](../derived/support.md) describes the
+installed library's capabilities separately from live evidence. CI
+checks the generated matrix and runs the synthetic dry-run from both
+source archives. #22 still owns the provider reply and permission to run
+the Free checks. #23 owns any later restricted grant. Record unresolved
+or denied access on the corresponding issue before using release
+evidence. Publishing a release is a separate action.

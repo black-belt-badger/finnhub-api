@@ -49,7 +49,7 @@ test-suite contracts
     hs-source-dirs: test
     ghc-options: -threaded
     main-is: Spec.hs
-    other-modules: AccountRehearsalSpec, AccountScopeSpec, AdditionalViews, EnterpriseDataSpec, FundDataSpec, CompanyDataSpec, AnalystSpec, MarketDataSpec, CoverageSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, ReferenceListsSpec, Replay, RepresentationsSpec, StatementsSpec, StreamSpec, Traceability, TypedSpec
+    other-modules: AccountRehearsalSpec, AccountScopeSpec, AdditionalViews, EnterpriseDataSpec, FundDataSpec, CompanyDataSpec, AnalystSpec, MarketDataSpec, CoverageSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, ReferenceListsSpec, Replay, RepresentationsSpec, StatementsSpec, StreamSpec, Traceability, TypedSpec, VerificationSpec
     build-depends:
         finnhub-api,
         finnhub-api:transport,
@@ -80,8 +80,8 @@ library transport
     import: build-settings
     visibility: public
     hs-source-dirs: clients
-    exposed-modules: Finnhub.Account.Rehearsal, Finnhub.Client, Finnhub.Stream.Session
-    other-modules: Finnhub.Account.Budget, Finnhub.Client.Pacing
+    exposed-modules: Finnhub.Account.Rehearsal, Finnhub.Account.Verification, Finnhub.Client, Finnhub.Stream.Session
+    other-modules: Finnhub.Account.Budget, Finnhub.Account.Probe, Finnhub.Client.Pacing
     build-depends:
         finnhub-api,
         aeson,
@@ -140,3 +140,16 @@ executable finnhub-typed-results-example
     hs-source-dirs: examples
     main-is: AdditionalResults.hs
     build-depends: finnhub-api
+
+executable finnhub-account-verification
+    import: build-settings
+    hs-source-dirs: examples
+    main-is: AccountVerification.hs
+    ghc-options: -threaded
+    build-depends:
+        finnhub-api,
+        finnhub-api:transport,
+        aeson,
+        bytestring,
+        text,
+        time
