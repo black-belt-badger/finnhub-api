@@ -137,11 +137,11 @@ hasEntryPoints package =
   null (foreignLibs package) && null (benchmarks package)
     && case (library package, subLibraries package, testSuites package, executables package) of
       (Just lib, [client], [suite], executables') ->
-        sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/AlternativeData", "Finnhub/Discovery", "Finnhub/Events", "Finnhub/Filings", "Finnhub/Fundamentals", "Finnhub/Funds", "Finnhub/Prices", "Finnhub/ReferenceLists", "Finnhub/Statements", "Finnhub/Stream", "Finnhub/Typed"]
+        sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/AlternativeData", "Finnhub/Discovery", "Finnhub/Events", "Finnhub/Filings", "Finnhub/Fundamentals", "Finnhub/Funds", "Finnhub/MarketData", "Finnhub/Prices", "Finnhub/ReferenceLists", "Finnhub/Statements", "Finnhub/Stream", "Finnhub/Typed"]
           && sort (map toFilePath (exposedModules client)) == ["Finnhub/Account/Rehearsal", "Finnhub/Client", "Finnhub/Stream/Session"]
           && case testInterface suite of
             TestSuiteExeV10 _ file -> file == "Spec.hs"
-              && sort (map modulePath executables') == ["AccountRehearsal.hs", "HttpQuote.hs", "Main.hs", "StreamSession.hs"]
+              && sort (map modulePath executables') == ["AccountRehearsal.hs", "AdditionalResults.hs", "HttpQuote.hs", "Main.hs", "StreamSession.hs"]
             _ -> False
       _ -> False
 
@@ -228,6 +228,7 @@ components =
   , Entry "component" "finnhub-stream-example" "Example" "loopback-stream" "Main"
   , Entry "component" "contracts" "API" "offline-witnesses" "Main"
   , Entry "component" "finnhub-offline-example" "Example" "installed-example" "Main"
+  , Entry "component" "finnhub-typed-results-example" "Example" "installed-example" "Main"
   ]
 
 -- Each group lists top-level bindings. Constructors and field selectors

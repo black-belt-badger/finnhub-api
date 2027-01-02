@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Finnhub.Internal.Typed
-  ( TypedPayload, typedValue, typedJSON, typedGet, textArg, optional, DateRange (..), dateArgs, SymbolRows (..)
+  ( TypedPayload, typedValue, typedJSON, typedGet, typedOperation, textArg, optional, DateRange (..), dateArgs, SymbolRows (..)
   ) where
 
 import Data.Aeson (FromJSON (parseJSON), Value, withObject, (.:?))
@@ -9,7 +9,7 @@ import Data.Aeson.Types (Parser)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import Finnhub.Internal.Operation (Operation, ValidationError, projectOperation)
-import Finnhub.Internal.Rest (QueryValue (..), RestEndpoint, restOperation, restPayloadJSON)
+import Finnhub.Internal.Rest (QueryValue (..), RestEndpoint, RestPayload, restOperation, restPayloadJSON)
 
 -- | A typed view and the original validated JSON. The JSON retains fields
 -- that the typed view does not name, including explicit nulls.
@@ -23,7 +23,10 @@ typedGet
   -> [(Text, QueryValue)]
   -> (Value -> Parser a)
   -> Either ValidationError (Operation (TypedPayload a))
-typedGet route args parse = projectOperation project <$> restOperation route args
+typedGet route args parse = typedOperation parse <$> restOperation route args
+
+typedOperation :: (Value -> Parser a) -> Operation RestPayload -> Operation (TypedPayload a)
+typedOperation parse = projectOperation project
   where
     project payload =
       let raw = restPayloadJSON payload

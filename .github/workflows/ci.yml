@@ -46,6 +46,7 @@ jobs:
           stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-http-example
           stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-stream-example
           stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-account-rehearsal
+          stack --system-ghc --no-install-ghc --lock-file error-on-write exec finnhub-typed-results-example
 
       - name: Test the Cabal distribution and run both migrations
         run: |
@@ -60,3 +61,4 @@ jobs:
           cabal run --offline --package-db="$snapshot_db" finnhub-http-example
           cabal run --offline --package-db="$snapshot_db" finnhub-stream-example
           cabal run --offline --package-db="$snapshot_db" finnhub-account-rehearsal
+          cabal run --offline --package-db="$snapshot_db" finnhub-typed-results-example

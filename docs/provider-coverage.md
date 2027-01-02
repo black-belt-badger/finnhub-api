@@ -100,3 +100,18 @@ outside the 117 Swagger operations.
 The archive is excluded from the standard HTTP scope. Provider media type,
 retention and access evidence are pending. The archive selector is one mode
 of an existing path and does not increase the Swagger route count.
+
+## Additional typed REST results
+
+Run `cabal run finnhub-typed-results-example` with preinstalled dependencies
+for synthetic examples that also run from both source archives in CI.
+The coverage fixture marks the operations with dedicated views.
+
+`Finnhub.MarketData` covers the remaining price, technical and bond
+responses. Stock bid/ask volumes remain separate from prices. Quote time
+is Unix milliseconds and bond price and indicator series use Unix
+seconds. Price and ratio fields use `Scientific`. Indicator options still
+go through `technicalIndicatorWithOptions`; the view projects the column
+named by the requested indicator. FX quote maps and pattern points
+retain their dynamic keys and values. All views retain the original
+validated response through `typedJSON`.
