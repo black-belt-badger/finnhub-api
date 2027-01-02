@@ -13,6 +13,7 @@ import Data.Time.Calendar (fromGregorian)
 import Finnhub
 import AccountRehearsalSpec (accountRehearsalSpec)
 import AccountScopeSpec (accountScopeSpec)
+import VerificationSpec (verificationSpec)
 import EnterpriseSpec (enterpriseSpec)
 import FilingsSpec (filingsSpec)
 import FundsSpec (fundsSpec)
@@ -49,6 +50,7 @@ contracts = do
   filingsSpec
   accountRehearsalSpec
   accountScopeSpec
+  verificationSpec
   coverageSpec
   enterpriseDataSpec
   fundDataSpec
