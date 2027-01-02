@@ -17,6 +17,7 @@ extra-source-files:
     derived/*.md
     models/*.qnt
     tools/RenderOperations.hs
+    tools/CheckProviderSnapshot.hs
     tools/StorageChecks.hs
 
 common build-settings

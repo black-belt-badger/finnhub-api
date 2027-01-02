@@ -4,6 +4,7 @@ module ReferenceListsSpec (referenceListsSpec) where
 
 import Control.Monad (forM_)
 import qualified Data.ByteString as B
+import Data.Text.Encoding (decodeUtf8')
 import Finnhub
 import qualified Finnhub.Client as HTTP
 import Finnhub.ReferenceLists
@@ -44,12 +45,26 @@ referenceListsSpec = describe "guide-linked discovery" $ do
     parse "" `shouldBe` Right (Observed [])
     parse "a,\"unterminated" `shouldSatisfy` either (const True) (const False)
     parse "a,\xff" `shouldSatisfy` either (const True) (const False)
-  it "passes a discovered index identifier into the existing constituent builder" $ do
-    let discover = referenceList IndexIdentifiers
-    interpretResponse discover 200 "SYN.ID" `shouldBe` Right (Observed "SYN.ID")
-    request <- either (fail . show) (pure . describeRequest) $
-      restOperation IndicesConstituents [("symbol", QueryText "SYN.ID")]
-    requestQuery request `shouldBe` [("symbol", "SYN.ID")]
+  it "passes a discovered index identifier into the existing constituent builder" $ Peer.tested $ do
+    let server listener = do
+          Peer.serve listener $ \connection request -> do
+            Peer.requestPath request `shouldBe` "/api/v1/index/list"
+            Peer.reply connection "200 OK" [] "SYN.ID"
+          Peer.serve listener $ \connection request -> do
+            Peer.requestPath request `shouldBe` "/api/v1/index/constituents"
+            Peer.requestParameters request `shouldBe` [("symbol", Just "SYN.ID")]
+            Peer.reply connection "200 OK" [] "{}"
+    Peer.withPeer server $ \port -> do
+      let config = HTTP.ClientConfig (HTTP.Loopback port) "test-only"
+      result <- HTTP.withLocalClient HTTP.defaultClientPolicy HTTP.systemClock config $ \client -> do
+        discovered <- HTTP.execute client (referenceList IndexIdentifiers)
+        ticker <- case discovered of
+          Right (Observed bytes) -> either (fail . show) pure (decodeUtf8' bytes)
+          other -> fail (show other)
+        operation <- either (fail . show) pure $
+          restOperation IndicesConstituents [("symbol", QueryText ticker)]
+        HTTP.execute client operation
+      result `shouldBe` Right (Right Inconclusive)
   it "bounds the loopback response before parsing" $ Peer.tested $ do
     let server listener = Peer.serve listener $ \connection _ ->
           Peer.reply connection "200 OK" [] "too big"
