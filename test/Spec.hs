@@ -11,8 +11,9 @@ import Data.Either (isLeft)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Finnhub
+import FundsSpec (fundsSpec)
 import PricesSpec (pricesSpec)
-import Replay (financialIds, localGetReplay, priceIds, replaySpec)
+import Replay (financialIds, fundIds, localGetReplay, priceIds, replaySpec)
 import StatementsSpec (statementsSpec)
 import StreamSpec (streamSpec)
 import Test.Hspec
@@ -28,9 +29,10 @@ main = hspecWith defaultConfig { configFailOnPending = True } $
 contracts :: Spec
 contracts = do
   replaySpec
-  localGetReplay (priceIds ++ financialIds)
+  localGetReplay (priceIds ++ financialIds ++ fundIds)
   pricesSpec
   statementsSpec
+  fundsSpec
   streamSpec
   typedSpec
   describe "company-profile2" $ do

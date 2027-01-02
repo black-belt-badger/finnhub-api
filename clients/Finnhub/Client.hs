@@ -150,7 +150,7 @@ supportedLocalContracts = filter localEnabled F.supportedContracts
 localEnabled :: F.Contract -> Bool
 localEnabled contract = enabled contract
   || F.lifecycle contract == F.Listed && F.method contract == F.GET
-    && F.operationId contract `elem` (localPrices ++ localFinancials)
+    && F.operationId contract `elem` (localPrices ++ localFinancials ++ localFunds)
 
 localPrices :: [Text.Text]
 localPrices =
@@ -174,6 +174,15 @@ localFinancials =
   , "historical-employee-count", "historical-market-cap", "ownership"
   , "price-metrics", "company-profile", "revenue-breakdown"
   , "similarity-index"
+  ]
+
+localFunds :: [Text.Text]
+localFunds =
+  [ "etfs-allocation", "etfs-country-exposure", "etfs-holdings"
+  , "etfs-profile", "etfs-sector-exposure", "indices-constituents"
+  , "economic-calendar", "economic-data", "economic-code"
+  , "mutual-fund-country-exposure", "mutual-fund-eet", "mutual-fund-eet-pai"
+  , "mutual-fund-holdings", "mutual-fund-profile", "mutual-fund-sector-exposure"
   ]
 
 -- | Execute an enabled operation and classify the response using its pure

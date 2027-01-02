@@ -138,3 +138,14 @@ queries. Supply explicit date bounds and choose smaller windows if
 necessary. The client sends the supplied dates as written. Institutional
 queries have no page token, and an empty collection terminates that query.
 The [typed fixtures](test/StatementsSpec.hs) run from both source archives.
+
+### Fund holdings and economic series
+
+`Finnhub.Funds` exposes typed ETF and mutual fund holdings, including the
+reported snapshot date, security identifiers and decimal weights. Use
+`SnapshotOn` for an ETF date or `LatestOffset` for a page of the latest
+holdings. Keep each result with its snapshot date.
+
+Use `economicCodes` to find a series by country and unit, then pass its
+exact code to `economicSeries`. The returned dates and sparse observations
+retain the provider's spacing and order.
