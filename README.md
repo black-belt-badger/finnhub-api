@@ -97,3 +97,17 @@ handshake details.
 
 Run `cabal run finnhub-stream-example` for a synthetic, two-symbol
 consumer backed by a loopback WebSocket peer.
+
+Trade, news and press-release subscriptions can share one session. Pass the
+bare symbol to `newsSubscription` or `pressReleaseSubscription` to generate
+the respective `-news` or `-pr` command suffix. News requires Premium access
+for supported US and Canadian markets. Press releases require Enterprise.
+[News stream](https://finnhub.io/docs/api/websocket-news) · [Press-release stream](https://finnhub.io/docs/api/websocket-press-releases)
+
+The pure decoder preserves both `id` and `urlId` when supplied. It accepts
+the `pr` tag and recognizes press-release rows under `news` when their
+fields identify them as releases. Shared-only or mixed rows under the
+`news` tag yield `AmbiguousNews`. The session routes rows by their family
+and the symbols in `related` or `symbol`, so rows without routing symbols
+remain available through the pure decoder. Article and full-text URLs stay
+as metadata.

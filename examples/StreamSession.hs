@@ -18,9 +18,9 @@ import System.Timeout (timeout)
 
 main :: IO ()
 main = do
-  result <- timeout 15000000 (reconnectExample >> limitsExample >> cancellationExample >> exhaustionExample)
+  result <- timeout 15000000 (reconnectExample >> limitsExample >> cancellationExample >> exhaustionExample >> mixedExample)
   assert (result == Just ()) "loopback session checks timed out"
-  putStrLn "PASS loopback WebSocket session, reconnection, backpressure and shutdown"
+  putStrLn "PASS loopback WebSocket trades, news, releases, reconnection, backpressure and shutdown"
 
 reconnectExample :: IO ()
 reconnectExample = do
@@ -105,6 +105,54 @@ exhaustionExample = do
     checkedAction $ withSession manager ((localConfig port) {reconnectAttempts = 1}) $ \session -> do
       final <- readDelivery session
       assert (final == Left ReconnectLimitReached) "bounded reconnect attempts"
+
+mixedExample :: IO ()
+mixedExample = do
+  manager <- newSessionManager
+  trades <- checked (tradeSubscription "SYN")
+  news <- checked (newsSubscription "SYN")
+  press <- checked (pressReleaseSubscription "SYN")
+  closed <- newEmptyMVar
+  let tradeWire = "{\"type\":\"trade\",\"data\":[{\"s\":\"SYN\",\"p\":0,\"t\":3,\"v\":0}]}" :: ByteString
+      newsWire = "{\"type\":\"news\",\"data\":[{\"urlId\":11,\"related\":\"OTHER, SYN\"}]}" :: ByteString
+      pressWire = "{\"type\":\"pr\",\"data\":[{\"symbol\":\"SYN,OTHER\"}]}" :: ByteString
+      aliasWire = "{\"type\":\"news\",\"data\":[{\"symbol\":\"SYN\",\"fullText\":\"https://example.invalid/release\"}]}" :: ByteString
+      server listener = do
+        serve listener $ \conn -> do
+          mapM_ (expectCommand conn . Subscribe) [trades, news, press]
+          mapM_ (WS.sendTextData conn) [tradeWire, newsWire, pressWire]
+          WS.sendTextData conn ("{\"type\":\"news\",\"data\":[{\"headline\":\"ambiguous\"}]}" :: ByteString)
+          WS.sendTextData conn ("{\"type\":\"pr\",\"data\":[{\"datetime\":\"wrong\"}]}" :: ByteString)
+          expectCommand conn (Unsubscribe news)
+          mapM_ (WS.sendTextData conn) [newsWire, aliasWire]
+        serve listener $ \conn -> do
+          mapM_ (expectCommand conn . Subscribe) [trades, press]
+          mapM_ (WS.sendTextData conn) [newsWire, tradeWire, pressWire]
+          expectClose conn
+          putMVar closed ()
+      expectPress session linkUrl = do
+        result <- readDelivery session
+        case result of
+          Right (StreamData (PressReleaseBatch [row])) ->
+            assert (pressFullTextUrl row == linkUrl && pressHeadline row == Nothing) "press metadata"
+          _ -> fail "expected a press release"
+  withPeer server $ \port -> do
+    checkedAction $ withSession manager (localConfig port) $ \session -> do
+      forM_ [trades, news, press] (expectChange True . subscribe session)
+      expectTrades session ["SYN"]
+      item <- readDelivery session
+      case item of
+        Right (StreamData (NewsBatch [row])) -> assert (newsUrlId row == Just 11) "news ID"
+        _ -> fail "expected news delivery"
+      expectPress session Nothing
+      readDelivery session >>= \value -> assert (value == Right (StreamData AmbiguousNews)) "ambiguous news tag"
+      readDelivery session >>= \value -> assert (value == Right (MalformedFrame InvalidFrameShape)) "malformed release"
+      expectChange True (unsubscribe session news)
+      expectPress session (Just "https://example.invalid/release")
+      expectTrades session ["SYN"]
+      expectPress session Nothing
+    takeMVar closed
+
 
 localConfig :: Int -> SessionConfig
 localConfig port = (defaultSessionConfig (LocalWebSocket port) "test+only")
