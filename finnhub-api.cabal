@@ -26,7 +26,7 @@ common build-settings
 library
     import: build-settings
     hs-source-dirs: src
-    exposed-modules: Finnhub, Finnhub.AlternativeData, Finnhub.Discovery, Finnhub.Events, Finnhub.Fundamentals, Finnhub.Prices, Finnhub.Statements, Finnhub.Stream, Finnhub.Typed
+    exposed-modules: Finnhub, Finnhub.AlternativeData, Finnhub.Discovery, Finnhub.Events, Finnhub.Fundamentals, Finnhub.Funds, Finnhub.Prices, Finnhub.Statements, Finnhub.Stream, Finnhub.Typed
     other-modules:
         Finnhub.Internal.Operation
         Finnhub.Internal.Bounds
@@ -46,7 +46,7 @@ test-suite contracts
     hs-source-dirs: test
     ghc-options: -threaded
     main-is: Spec.hs
-    other-modules: HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
+    other-modules: FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
     build-depends:
         finnhub-api,
         finnhub-api:transport,

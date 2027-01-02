@@ -48,6 +48,15 @@ financialIds =
   , "similarity-index"
   ]
 
+fundIds :: [Text]
+fundIds =
+  [ "etfs-allocation", "etfs-country-exposure", "etfs-holdings"
+  , "etfs-profile", "etfs-sector-exposure", "indices-constituents"
+  , "economic-calendar", "economic-data", "economic-code"
+  , "mutual-fund-country-exposure", "mutual-fund-eet", "mutual-fund-eet-pai"
+  , "mutual-fund-holdings", "mutual-fund-profile", "mutual-fund-sector-exposure"
+  ]
+
 -- Drive the same independent request and response fixtures through the real
 -- HTTP client. The peer validates decoded query pairs in wire order.
 localGetReplay :: [Text] -> Spec
