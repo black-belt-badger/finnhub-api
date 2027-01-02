@@ -534,6 +534,7 @@ definition endpoint = case endpoint of
       , tickPageLimit
       , QueryParameter "skip" True (IntegerParameter (Just 0))
       , QueryParameter "exchange" True (ChoiceParameter ["trace"])
+      , QueryParameter "format" False (ChoiceParameter ["json"])
       ]
       []
       (ResultAligned shapeBondTickData (CountedPage ["p", "t"] ["v", "y", "si", "cp", "rp", "ats", "c"]))
@@ -1013,6 +1014,7 @@ definition endpoint = case endpoint of
       , QueryParameter "date" True DateParameter
       , tickPageLimit
       , QueryParameter "skip" True (IntegerParameter (Just 0))
+      , QueryParameter "format" False (ChoiceParameter ["json"])
       ]
       []
       (ResultAligned shapeHistoricalNBBO (CountedPage ["a", "b", "t"] ["av", "ax", "bv", "bx", "c"]))
@@ -1056,6 +1058,7 @@ definition endpoint = case endpoint of
       , QueryParameter "date" True DateParameter
       , tickPageLimit
       , QueryParameter "skip" True (IntegerParameter (Just 0))
+      , QueryParameter "format" False (ChoiceParameter ["json"])
       ]
       []
       (ResultAligned shapeTickData (CountedPage ["p", "t"] ["v", "x", "c"]))

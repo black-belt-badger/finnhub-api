@@ -5,16 +5,19 @@ module Finnhub.AlternativeData
   ( FdaMeeting (..), fdaMeetings
   , LobbyingDisclosure (..), stockLobbying
   , FederalAward (..), stockUsaSpending
+  , SpendingArchive (..), spendingArchive, spendingArchiveContract
   , Patent (..), stockPatents
   , VisaApplication (..), stockVisas
   ) where
 
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:?))
+import Data.ByteString (ByteString)
 import Data.Int (Int64)
 import Data.Scientific (Scientific)
 import Data.Text (Text)
 import Finnhub (Operation, ValidationError)
 import qualified Finnhub as F
+import Finnhub.Internal.Operation (opaqueOperation)
 import Finnhub.Internal.Typed (DateRange, SymbolRows, TypedPayload, dateArgs, textArg, typedGet)
 
 fdaMeetings :: Either ValidationError (Operation (TypedPayload [FdaMeeting]))
@@ -27,6 +30,31 @@ stockLobbying ticker range = typedGet F.StockLobbying (textArg "symbol" ticker :
 -- linked document or archive.
 stockUsaSpending :: Text -> DateRange -> Either ValidationError (Operation (TypedPayload (SymbolRows FederalAward)))
 stockUsaSpending ticker range = typedGet F.StockUsaSpending (textArg "symbol" ticker : dateArgs range) parseJSON
+
+-- | Archive selectors linked by the provider guide. The archive is a
+-- different mode from the ordinary symbol/date query on the same path.
+data SpendingArchive = Before2021 | Archive2021 | Archive2022 | Archive2023 | Archive2024
+  deriving (Bounded, Enum, Eq, Show)
+
+spendingArchive :: SpendingArchive -> Operation ByteString
+spendingArchive archive = opaqueOperation spendingArchiveContract [("fileId", selector)]
+  where
+    selector = case archive of
+      Before2021 -> "before_2021"
+      Archive2021 -> "2021"
+      Archive2022 -> "2022"
+      Archive2023 -> "2023"
+      Archive2024 -> "2024"
+
+spendingArchiveContract :: F.Contract
+spendingArchiveContract = (F.restContract F.StockUsaSpending)
+  { F.operationId = "stock-usa-spending-archive"
+  , F.responseKind = F.Opaque
+  , F.lifecycle = F.OutsideMenu
+  , F.access = F.AccessUnconfirmed
+  , F.accessAsOf = "2027-01-02"
+  , F.offlineEvidence = "Synthetic loopback fixture"
+  }
 
 stockPatents :: Text -> DateRange -> Either ValidationError (Operation (TypedPayload (SymbolRows Patent)))
 stockPatents ticker range = typedGet F.StockUsptoPatent (textArg "symbol" ticker : dateArgs range) parseJSON
