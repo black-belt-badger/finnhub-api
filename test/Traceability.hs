@@ -85,8 +85,11 @@ controls =
 
 validate :: T.Text -> PackageDescription -> Validate
 validate readme package reqText manifestText registered = do
-  check "README requirements link" ("[requirements](docs/requirements.md)" `T.isInfixOf` readme)
-  check "README example link" ("[examples/Main.hs](examples/Main.hs)" `T.isInfixOf` readme)
+  let hasSourceLink label path =
+        ("[" <> label <> "](https://github.com/black-belt-badger/finnhub-api/blob/main/" <> path <> ")")
+          `T.isInfixOf` readme
+  check "README requirements link" (hasSourceLink "requirements" "docs/requirements.md")
+  check "README example link" (hasSourceLink "examples/Main.hs" "examples/Main.hs")
   check "README public module" ("\nimport Finnhub\n" `T.isInfixOf` readme)
   requirements <- readRequirements reqText
   entries <- readManifest manifestText

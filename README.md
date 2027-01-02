@@ -15,7 +15,7 @@ build-depends:
     finnhub-api:transport ^>=0.1.0.0
 ```
 
-The package is tested with GHC 9.10.3. See the [changelog](CHANGELOG.md)
+The package is tested with GHC 9.10.3. See the [changelog](https://github.com/black-belt-badger/finnhub-api/blob/main/CHANGELOG.md)
 for the scope of version 0.1.0.0.
 
 ## Pure REST contracts
@@ -37,8 +37,8 @@ example = do
 
 The example produces an observed zero with an absent timestamp. A timestamp
 would be expressed in seconds. A response provides no freshness guarantee.
-Try the full offline example in [examples/Main.hs](examples/Main.hs). The
-[consumer migration walkthrough](docs/migrations.md) shows how to select one
+Try the full offline example in [examples/Main.hs](https://github.com/black-belt-badger/finnhub-api/blob/main/examples/Main.hs). The
+[consumer migration walkthrough](https://github.com/black-belt-badger/finnhub-api/blob/main/docs/migrations.md) shows how to select one
 company identifier and handle a structured provider failure.
 
 Use `restEndpoints` and `restQueryParameters` to discover the additional
@@ -58,12 +58,12 @@ ordinary JSON and rejects streaming requests. Its `relatedQueries` and
 according to the supplied response. `technicalIndicatorWithOptions` appends
 named query options to the indicator GET.
 
-See the [operation list](derived/operations.md) for access and verification
-evidence. The [requirements](docs/requirements.md) connect the examples to the
+See the [operation list](https://github.com/black-belt-badger/finnhub-api/blob/main/derived/operations.md) for access and verification
+evidence. The [requirements](https://github.com/black-belt-badger/finnhub-api/blob/main/docs/requirements.md) connect the examples to the
 status rules, request modes and response interpretations. The
-[bounded model checks](docs/requirements.md#bounded-model-checks) describe the
+[bounded model checks](https://github.com/black-belt-badger/finnhub-api/blob/main/docs/requirements.md#bounded-model-checks) describe the
 explored states and their Haskell replay. The
-[support matrix](derived/support.md) distinguishes default, account-scoped
+[support matrix](https://github.com/black-belt-badger/finnhub-api/blob/main/derived/support.md) distinguishes default, account-scoped
 and loopback HTTP coverage. Provider access depends on the endpoint and
 account. Public examples and CI use synthetic inputs.
 
@@ -95,7 +95,7 @@ After interpreting the search response, take a `hitSymbol` from `matches`,
 check it with `symbol`, and pass it to `stockQuote`. The contract suite
 runs this flow with a synthetic `SYN.A` instrument and observes a zero price.
 
-See the [typed GET reference](docs/typed-get.md) for all 28 builders,
+See the [typed GET reference](https://github.com/black-belt-badger/finnhub-api/blob/main/docs/typed-get.md) for all 28 builders,
 the earnings and filings examples, and access evidence.
 
 ## Trade streams
@@ -160,7 +160,7 @@ Finnhub documents a one-year results limit for institutional portfolio
 queries. Supply explicit date bounds and choose smaller windows if
 necessary. The client sends the supplied dates as written. Institutional
 queries have no page token, and an empty collection terminates that query.
-The [typed fixtures](test/StatementsSpec.hs) run from both source archives.
+The [typed fixtures](https://github.com/black-belt-badger/finnhub-api/blob/main/test/StatementsSpec.hs) run from both source archives.
 
 ### Fund holdings and economic series
 
@@ -200,18 +200,18 @@ metadata and cause no additional requests.
 | airline-price-index | Pure fixture, dispatch held | None | Unconfirmed, outside menu |
 | covid-19 | Pure fixture, dispatch held | None | Unconfirmed, outside menu |
 
-Provider access labels come from the [operation inventory](derived/operations.md).
+Provider access labels come from the [operation inventory](https://github.com/black-belt-badger/finnhub-api/blob/main/derived/operations.md).
 
 ### Global Filings Search
 
-The [offline Global Filings walkthrough](docs/migrations.md#search-and-download-global-filings-offline)
+The [offline Global Filings walkthrough](https://github.com/black-belt-badger/finnhub-api/blob/main/docs/migrations.md#search-and-download-global-filings-offline)
 covers numbered search pages, ordered symbol aliases and opaque downloads.
 The loopback client can exercise these operations with synthetic data.
 International filings has its own explicit local opt-in.
 
 ### Free account rehearsal
 
-The [account verification guide](docs/account-verification.md) covers
+The [account verification guide](https://github.com/black-belt-badger/finnhub-api/blob/main/docs/account-verification.md) covers
 the three-route loopback rehearsal and permissions needed for a separate
 live session. The executable defaults to usage. Its opt-in mode accepts
 only a local fixture port.

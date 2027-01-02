@@ -114,7 +114,7 @@ data StreamFrame = StreamFrame
   } deriving (Eq, Show)
 
 -- | These diagnostics carry no raw input bytes. Inspect a successful
--- 'StreamFrame' explicitly to access provider-supplied fields.
+-- t'StreamFrame' explicitly to access provider-supplied fields.
 data FrameError = InvalidFrameJSON | InvalidFrameShape
   deriving (Eq, Show)
 
