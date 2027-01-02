@@ -138,10 +138,10 @@ hasEntryPoints package =
     && case (library package, subLibraries package, testSuites package, executables package) of
       (Just lib, [client], [suite], executables') ->
         sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/AlternativeData", "Finnhub/Discovery", "Finnhub/Events", "Finnhub/Filings", "Finnhub/Fundamentals", "Finnhub/Funds", "Finnhub/Prices", "Finnhub/Statements", "Finnhub/Stream", "Finnhub/Typed"]
-          && sort (map toFilePath (exposedModules client)) == ["Finnhub/Client", "Finnhub/Stream/Session"]
+          && sort (map toFilePath (exposedModules client)) == ["Finnhub/Account/Rehearsal", "Finnhub/Client", "Finnhub/Stream/Session"]
           && case testInterface suite of
             TestSuiteExeV10 _ file -> file == "Spec.hs"
-              && sort (map modulePath executables') == ["HttpQuote.hs", "Main.hs", "StreamSession.hs"]
+              && sort (map modulePath executables') == ["AccountRehearsal.hs", "HttpQuote.hs", "Main.hs", "StreamSession.hs"]
             _ -> False
       _ -> False
 
@@ -223,6 +223,7 @@ components :: [Entry]
 components =
   [ Entry "component" "library" "API" "public-api" "Finnhub"
   , Entry "component" "transport" "API" "http-transport" "Finnhub.Client"
+  , Entry "component" "finnhub-account-rehearsal" "Example" "account-rehearsal" "Main"
   , Entry "component" "finnhub-http-example" "Example" "loopback-example" "Main"
   , Entry "component" "finnhub-stream-example" "Example" "loopback-stream" "Main"
   , Entry "component" "contracts" "API" "offline-witnesses" "Main"

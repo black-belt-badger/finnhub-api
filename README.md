@@ -185,3 +185,10 @@ The [offline Global Filings walkthrough](docs/migrations.md#search-and-download-
 covers numbered search pages, ordered symbol aliases and opaque downloads.
 The loopback client can exercise these operations with synthetic data.
 International filings has its own explicit local opt-in.
+
+### Free account rehearsal
+
+The [account verification guide](docs/account-verification.md) covers
+the three-route loopback rehearsal and permissions needed for a separate
+live session. The executable defaults to usage. Its opt-in mode accepts
+only a local fixture port.
