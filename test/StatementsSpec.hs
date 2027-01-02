@@ -2,6 +2,7 @@
 
 module StatementsSpec (statementsSpec) where
 
+import Control.Monad (forM_, void)
 import Data.Aeson (Value (..), object, (.=))
 import qualified Data.ByteString as Bytes
 import Data.Time.Calendar (fromGregorian)
@@ -53,6 +54,29 @@ statementsSpec = describe "financial statement consumers" $ do
     case interpretResponse operation 200 "{\"data\":[]}" of
       Right (ExplicitNoData result) -> institutionReports (typedValue result) `shouldBe` Just []
       other -> expectationFailure (show other)
+
+  describe "institutional one-year window" $ do
+    let generic endpoint identifiers (DateRange first lastDay) =
+          void (restOperation endpoint (identifiers ++ [("from", QueryDate first), ("to", QueryDate lastDay)]))
+        builders =
+          [ ("typed ownership", void . institutionalOwnership "SYN" "000000001")
+          , ("typed portfolio", void . institutionalPortfolio "0000000123")
+          , ("generic ownership", generic InstitutionalOwnership [("symbol", QueryText "SYN"), ("cusip", QueryText "000000001")])
+          , ("generic portfolio", generic InstitutionalPortfolio [("cik", QueryText "0000000123")])
+          ]
+        ordinaryStart = fromGregorian 2023 3 1
+        leapStart = fromGregorian 2024 2 29
+    forM_ builders $ \(name, request) -> describe name $ do
+      it "accepts the calendar anniversary across a leap day" $
+        request (DateRange ordinaryStart (fromGregorian 2024 3 1)) `shouldBe` Right ()
+      it "rejects the day after the calendar anniversary" $
+        request (DateRange ordinaryStart (fromGregorian 2024 3 2)) `shouldBe` Left (InvalidInput "to")
+      it "accepts February 28 in the year after a February 29 start" $
+        request (DateRange leapStart (fromGregorian 2025 2 28)) `shouldBe` Right ()
+      it "rejects March 1 in the year after a February 29 start" $
+        request (DateRange leapStart (fromGregorian 2025 3 1)) `shouldBe` Left (InvalidInput "to")
+      it "reports reversed dates separately" $
+        request (DateRange leapStart ordinaryStart) `shouldBe` Left ReversedDates
 
 build :: Show e => Either e a -> IO a
 build = either (fail . show) pure
