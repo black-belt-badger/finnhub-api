@@ -46,7 +46,7 @@ test-suite contracts
     hs-source-dirs: test
     ghc-options: -threaded
     main-is: Spec.hs
-    other-modules: EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
+    other-modules: AccountRehearsalSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
     build-depends:
         finnhub-api,
         finnhub-api:transport,
@@ -76,7 +76,7 @@ library transport
     import: build-settings
     visibility: public
     hs-source-dirs: clients
-    exposed-modules: Finnhub.Client, Finnhub.Stream.Session
+    exposed-modules: Finnhub.Account.Rehearsal, Finnhub.Client, Finnhub.Stream.Session
     other-modules: Finnhub.Client.Pacing
     build-depends:
         finnhub-api,
@@ -120,3 +120,13 @@ executable finnhub-stream-example
         network >=3.1 && <4,
         text,
         websockets >=0.13 && <0.14
+
+executable finnhub-account-rehearsal
+    import: build-settings
+    hs-source-dirs: examples
+    main-is: AccountRehearsal.hs
+    ghc-options: -threaded
+    build-depends:
+        finnhub-api:transport,
+        aeson,
+        bytestring

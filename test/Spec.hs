@@ -11,6 +11,7 @@ import Data.Either (isLeft)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Finnhub
+import AccountRehearsalSpec (accountRehearsalSpec)
 import EnterpriseSpec (enterpriseSpec)
 import FilingsSpec (filingsSpec)
 import FundsSpec (fundsSpec)
@@ -37,6 +38,7 @@ contracts = do
   fundsSpec
   enterpriseSpec
   filingsSpec
+  accountRehearsalSpec
   streamSpec
   typedSpec
   describe "company-profile2" $ do
