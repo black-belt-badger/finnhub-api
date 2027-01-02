@@ -2,7 +2,7 @@
 
 -- Expected requests and synthetic responses are independent test data.
 -- Do not infer the paths, arguments or responses from the runtime catalog.
-module Replay (replaySpec, localGetReplay, priceIds) where
+module Replay (replaySpec, localGetReplay, priceIds, financialIds) where
 
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), encode, object, toJSON, (.=))
@@ -30,6 +30,22 @@ priceIds =
   , "forex-candles", "forex-rates", "crypto-candles", "crypto-profile"
   , "technical-indicator", "pattern-recognition", "support-resistance", "aggregate-indicator"
   , "bond-price", "bond-profile", "bond-tick", "bond-yield-curve"
+  ]
+
+financialIds :: [Text]
+financialIds =
+  [ "company-capex-estimates", "company-dps-estimates", "company-ebit-estimates"
+  , "company-ebitda-estimates", "company-eps-estimates", "company-fcf-estimates"
+  , "company-gross-income-estimates", "historical-price-target", "company-net-income-estimates"
+  , "company-ocf-estimates", "company-pretax-income-estimates", "price-target"
+  , "company-revenue-estimates", "upgrade-downgrade", "isin-change"
+  , "symbol-change", "institutional-ownership", "institutional-portfolio"
+  , "institutional-profile", "news-sentiment", "press-releases"
+  , "sector-metric", "stock-dividends", "company-executive"
+  , "filings-sentiment", "financials", "fund-ownership"
+  , "historical-employee-count", "historical-market-cap", "ownership"
+  , "price-metrics", "company-profile", "revenue-breakdown"
+  , "similarity-index"
   ]
 
 -- Drive the same independent request and response fixtures through the real

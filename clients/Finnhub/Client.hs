@@ -150,7 +150,7 @@ supportedLocalContracts = filter localEnabled F.supportedContracts
 localEnabled :: F.Contract -> Bool
 localEnabled contract = enabled contract
   || F.lifecycle contract == F.Listed && F.method contract == F.GET
-    && F.operationId contract `elem` localPrices
+    && F.operationId contract `elem` (localPrices ++ localFinancials)
 
 localPrices :: [Text.Text]
 localPrices =
@@ -158,6 +158,22 @@ localPrices =
   , "forex-candles", "forex-rates", "crypto-candles", "crypto-profile"
   , "technical-indicator", "pattern-recognition", "support-resistance", "aggregate-indicator"
   , "bond-price", "bond-profile", "bond-tick", "bond-yield-curve"
+  ]
+
+localFinancials :: [Text.Text]
+localFinancials =
+  [ "company-capex-estimates", "company-dps-estimates", "company-ebit-estimates"
+  , "company-ebitda-estimates", "company-eps-estimates", "company-fcf-estimates"
+  , "company-gross-income-estimates", "historical-price-target", "company-net-income-estimates"
+  , "company-ocf-estimates", "company-pretax-income-estimates", "price-target"
+  , "company-revenue-estimates", "upgrade-downgrade", "isin-change"
+  , "symbol-change", "institutional-ownership", "institutional-portfolio"
+  , "institutional-profile", "news-sentiment", "press-releases"
+  , "sector-metric", "stock-dividends", "company-executive"
+  , "filings-sentiment", "financials", "fund-ownership"
+  , "historical-employee-count", "historical-market-cap", "ownership"
+  , "price-metrics", "company-profile", "revenue-breakdown"
+  , "similarity-index"
   ]
 
 -- | Execute an enabled operation and classify the response using its pure
