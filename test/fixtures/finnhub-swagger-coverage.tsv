@@ -1,0 +1,117 @@
+ai-chat	POST	/ai-chat	Listed	premium	Paid		extended loopback	validated JSON
+airline-price-index	GET	/airline/price-index	OutsideMenu	premium	AccessUnconfirmed	airline*,from*,to*	pure only	validated JSON
+bank-branch	GET	/bank-branch	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+bond-price	GET	/bond/price	Listed	premium	Paid	from*,isin*,to*	extended loopback	validated JSON
+bond-profile	GET	/bond/profile	Listed	premium	Paid	cusip,figi,isin	extended loopback	validated JSON
+bond-tick	GET	/bond/tick	Listed	premium	Paid	date*,exchange*,isin*,limit*,skip*	extended loopback	dedicated view
+bond-yield-curve	GET	/bond/yield-curve	Listed	premium	Paid	code*	extended loopback	validated JSON
+isin-change	GET	/ca/isin-change	Listed	premium	Paid	from*,to*	extended loopback	validated JSON
+symbol-change	GET	/ca/symbol-change	Listed	premium	Paid	from*,to*	extended loopback	validated JSON
+earnings-calendar	GET	/calendar/earnings	Listed	unmarked	FreeWithinLimits	from,international,symbol,to	ordinary client	dedicated view
+economic-calendar	GET	/calendar/economic	Listed	premium	Paid	from,to	extended loopback	validated JSON
+ipo-calendar	GET	/calendar/ipo	Listed	unmarked	AccessUnconfirmed	from*,to*	ordinary client	dedicated view
+company-news	GET	/company-news	Listed	unmarked	FreeWithinLimits	from*,symbol*,to*	ordinary client	dedicated view
+country	GET	/country	Listed	unmarked	FreeWithinLimits		ordinary client	dedicated view
+covid-19	GET	/covid19/us	OutsideMenu	unmarked	AccessUnconfirmed		pure only	validated JSON
+crypto-candles	GET	/crypto/candle	Listed	premium	Paid	from*,resolution*,symbol*,to*	extended loopback	dedicated view
+crypto-exchanges	GET	/crypto/exchange	Listed	unmarked	AccessUnconfirmed		ordinary client	dedicated view
+crypto-profile	GET	/crypto/profile	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+crypto-symbols	GET	/crypto/symbol	Listed	unmarked	AccessUnconfirmed	exchange*	ordinary client	dedicated view
+economic-data	GET	/economic	Listed	premium	Paid	code*	extended loopback	dedicated view
+economic-code	GET	/economic/code	Listed	premium	Paid		extended loopback	dedicated view
+etfs-allocation	GET	/etf/allocation	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+etfs-country-exposure	GET	/etf/country	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+etfs-holdings	GET	/etf/holdings	Listed	premium	Paid	date,isin,skip,symbol	extended loopback	dedicated view
+etfs-profile	GET	/etf/profile	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+etfs-sector-exposure	GET	/etf/sector	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+fda-committee-meeting-calendar	GET	/fda-advisory-committee-calendar	Listed	unmarked	AccessUnconfirmed		ordinary client	dedicated view
+forex-candles	GET	/forex/candle	Listed	premium	Paid	from*,resolution*,symbol*,to*	extended loopback	dedicated view
+forex-exchanges	GET	/forex/exchange	Listed	unmarked	AccessUnconfirmed		ordinary client	dedicated view
+forex-rates	GET	/forex/rates	Listed	premium	Paid	base,date	extended loopback	validated JSON
+forex-symbols	GET	/forex/symbol	Listed	unmarked	AccessUnconfirmed	exchange*	ordinary client	dedicated view
+global-filings-download	GET	/global-filings/download	Listed	premium	Paid	documentId*	extended loopback	opaque bytes
+global-filings-search-filter	GET	/global-filings/filter	Listed	premium	Paid	field*,source	extended loopback	validated JSON
+global-filings-search	POST	/global-filings/search	Listed	premium	Paid		extended loopback	dedicated view
+search-in-filing	POST	/global-filings/search-in-filing	Listed	premium	Paid		extended loopback	validated JSON
+indices-constituents	GET	/index/constituents	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+technical-indicator	GET	/indicator	Listed	premium	Paid	from*,indicator*,resolution*,symbol*,to*	extended loopback	validated JSON
+institutional-ownership	GET	/institutional/ownership	Listed	premium	Paid	cusip*,from*,symbol*,to*	extended loopback	dedicated view
+institutional-portfolio	GET	/institutional/portfolio	Listed	premium	Paid	cik*,from*,to*	extended loopback	dedicated view
+institutional-profile	GET	/institutional/profile	Listed	premium	Paid	cik	extended loopback	validated JSON
+mutual-fund-country-exposure	GET	/mutual-fund/country	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+mutual-fund-eet	GET	/mutual-fund/eet	Listed	premium	Paid	isin*	extended loopback	validated JSON
+mutual-fund-eet-pai	GET	/mutual-fund/eet-pai	Listed	premium	Paid	isin*	extended loopback	validated JSON
+mutual-fund-holdings	GET	/mutual-fund/holdings	Listed	premium	Paid	isin,skip,symbol	extended loopback	dedicated view
+mutual-fund-profile	GET	/mutual-fund/profile	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+mutual-fund-sector-exposure	GET	/mutual-fund/sector	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+market-news	GET	/news	Listed	unmarked	AccessUnconfirmed	category*,minId	ordinary client	dedicated view
+news-sentiment	GET	/news-sentiment	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+press-releases	GET	/press-releases	Listed	premium	Paid	from,symbol*,to	extended loopback	validated JSON
+quote	GET	/quote	Listed	unmarked	AccessUnconfirmed	symbol*	ordinary client	dedicated view
+pattern-recognition	GET	/scan/pattern	Listed	premium	Paid	resolution*,symbol*	extended loopback	validated JSON
+support-resistance	GET	/scan/support-resistance	Listed	premium	Paid	resolution*,symbol*	extended loopback	validated JSON
+aggregate-indicator	GET	/scan/technical-indicator	Listed	premium	Paid	resolution*,symbol*	extended loopback	validated JSON
+symbol-search	GET	/search	Listed	unmarked	AccessUnconfirmed	exchange,q*	ordinary client	dedicated view
+sector-metric	GET	/sector/metrics	Listed	premium	Paid	region*	extended loopback	validated JSON
+stock-nbbo	GET	/stock/bbo	Listed	premium	Paid	date*,limit*,skip*,symbol*	extended loopback	dedicated view
+stock-bidask	GET	/stock/bidask	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+stock-candles	GET	/stock/candle	Listed	premium	Paid	from*,resolution*,symbol*,to*	extended loopback	dedicated view
+company-capex-estimates	GET	/stock/capex-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+congressional-trading	GET	/stock/congressional-trading	Listed	premium	Paid	from*,symbol*,to*	extended loopback	validated JSON
+stock-dividends	GET	/stock/dividend	Listed	premium	Paid	from*,symbol*,to*	extended loopback	validated JSON
+stock-basic-dividends	GET	/stock/dividend2	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+company-dps-estimates	GET	/stock/dps-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+company-earnings	GET	/stock/earnings	Listed	unmarked	FreeWithinLimits	limit,symbol*	ordinary client	dedicated view
+earnings-call-live	GET	/stock/earnings-call-live	Listed	premium	Paid	from,symbol,to	extended loopback	validated JSON
+company-earnings-quality-score	GET	/stock/earnings-quality-score	Listed	premium	Paid	freq*,symbol*	extended loopback	validated JSON
+company-ebit-estimates	GET	/stock/ebit-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+company-ebitda-estimates	GET	/stock/ebitda-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+company-eps-estimates	GET	/stock/eps-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	dedicated view
+company-esg-score	GET	/stock/esg	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+company-executive	GET	/stock/executive	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+company-fcf-estimates	GET	/stock/fcf-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+filings	GET	/stock/filings	Listed	unmarked	FreeWithinLimits	accessNumber,cik,form,from,symbol,to	ordinary client	dedicated view
+filings-sentiment	GET	/stock/filings-sentiment	Listed	premium	Paid	accessNumber*	extended loopback	validated JSON
+financials	GET	/stock/financials	Listed	premium	Paid	freq*,preliminary,statement*,symbol*	extended loopback	dedicated view
+financials-reported	GET	/stock/financials-reported	Listed	unmarked	FreeWithinLimits	accessNumber,cik,freq,from,symbol,to	ordinary client	dedicated view
+fund-ownership	GET	/stock/fund-ownership	Listed	premium	Paid	limit,symbol*	extended loopback	validated JSON
+company-gross-income-estimates	GET	/stock/gross-income-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+historical-employee-count	GET	/stock/historical-employee-count	Listed	premium	Paid	from*,symbol*,to*	extended loopback	validated JSON
+company-historical-esg-score	GET	/stock/historical-esg	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+historical-market-cap	GET	/stock/historical-market-cap	Listed	premium	Paid	from*,symbol*,to*	extended loopback	validated JSON
+historical-price-target	GET	/stock/historical-price-target	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+insider-sentiment	GET	/stock/insider-sentiment	Listed	unmarked	AccessUnconfirmed	from*,symbol*,to*	ordinary client	dedicated view
+insider-transactions	GET	/stock/insider-transactions	Listed	unmarked	AccessUnconfirmed	from,symbol*,to	ordinary client	dedicated view
+international-filings	GET	/stock/international-filings	Listed	premium	ApprovalRequired	country,from,symbol,to	explicit local opt-in	validated JSON
+investment-themes	GET	/stock/investment-theme	Listed	premium	Paid	theme*	extended loopback	validated JSON
+stock-lobbying	GET	/stock/lobbying	Listed	unmarked	FreeWithinLimits	from*,symbol*,to*	ordinary client	dedicated view
+market-holiday	GET	/stock/market-holiday	Listed	unmarked	AccessUnconfirmed	exchange*	ordinary client	dedicated view
+market-status	GET	/stock/market-status	Listed	unmarked	AccessUnconfirmed	exchange*	ordinary client	dedicated view
+company-basic-financials	GET	/stock/metric	Listed	unmarked	FreeWithinLimits	metric*,symbol*	ordinary client	dedicated view
+company-net-income-estimates	GET	/stock/net-income-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+newsroom	GET	/stock/newsroom	Listed	premium	Paid	from,symbol*,to	extended loopback	validated JSON
+company-ocf-estimates	GET	/stock/ocf-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+ownership	GET	/stock/ownership	Listed	premium	Paid	limit,symbol*	extended loopback	validated JSON
+company-peers	GET	/stock/peers	Listed	unmarked	AccessUnconfirmed	grouping,symbol*	ordinary client	dedicated view
+stock-presentation	GET	/stock/presentation	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+company-pretax-income-estimates	GET	/stock/pretax-income-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+price-metrics	GET	/stock/price-metric	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+price-target	GET	/stock/price-target	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+company-profile	GET	/stock/profile	Listed	premium	Paid	cusip,isin,symbol	extended loopback	dedicated view
+company-profile2	GET	/stock/profile2	Listed	unmarked	FreeWithinLimits	cusip,isin,symbol	ordinary client	dedicated view
+recommendation-trends	GET	/stock/recommendation	Listed	unmarked	FreeWithinLimits	symbol*	ordinary client	dedicated view
+revenue-breakdown	GET	/stock/revenue-breakdown	Listed	premium	Paid	cik,symbol	extended loopback	validated JSON
+revenue-breakdown2	GET	/stock/revenue-breakdown2	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+company-revenue-estimates	GET	/stock/revenue-estimate	Listed	premium	Paid	freq,symbol*	extended loopback	validated JSON
+similarity-index	GET	/stock/similarity-index	Listed	premium	Paid	cik,freq,symbol	extended loopback	validated JSON
+social-sentiment	GET	/stock/social-sentiment	Listed	premium	Paid	from,symbol*,to	extended loopback	validated JSON
+stock-splits	GET	/stock/split	Listed	premium	Paid	from*,symbol*,to*	extended loopback	validated JSON
+supply-chain-relationships	GET	/stock/supply-chain	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+stock-symbols	GET	/stock/symbol	Listed	unmarked	AccessUnconfirmed	currency,exchange*,mic,securityType	ordinary client	dedicated view
+stock-tick	GET	/stock/tick	Listed	premium	Paid	date*,limit*,skip*,symbol*	extended loopback	dedicated view
+transcripts	GET	/stock/transcripts	Listed	premium	Paid	id*	extended loopback	validated JSON
+transcripts-list	GET	/stock/transcripts/list	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+upgrade-downgrade	GET	/stock/upgrade-downgrade	Listed	premium	Paid	from,symbol,to	extended loopback	validated JSON
+stock-usa-spending	GET	/stock/usa-spending	Listed	unmarked	FreeWithinLimits	from*,symbol*,to*	ordinary client	dedicated view
+stock-uspto-patent	GET	/stock/uspto-patent	Listed	unmarked	FreeWithinLimits	from*,symbol*,to*	ordinary client	dedicated view
+stock-visa-application	GET	/stock/visa-application	Listed	unmarked	FreeWithinLimits	from*,symbol*,to*	ordinary client	dedicated view

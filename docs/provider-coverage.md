@@ -1,0 +1,71 @@
+# Provider coverage baseline
+
+The [Finnhub Swagger 2.0 download](https://finnhub.io/static/swagger.json)
+was retrieved on 2 January 2027. SHA-256:
+`341adc6ad111fdb05e34f26703b1eedbe48405111d19f403fd0a6c69edfee07a`.
+The [guide](https://finnhub.io/docs/api) embeds the same parsed document.
+The [operation references](../derived/operations.md) give the public builders,
+query rules and provider links. The [replay suite](../test/Replay.hs) exercises
+each pure operation independently.
+
+The packaged [TSV](../test/fixtures/finnhub-swagger-coverage.tsv) projects all
+117 method/path/ID triples and the guide menu and premium flags, with
+published query names and a marker for required fields. The column order
+is ID, method, path, menu, premium flag, reviewed access, query names,
+transport and result.
+Dedicated results include typed Haskell projections and one byte result.
+The remaining validated JSON cases retain their original fields.
+
+Run `cabal test --offline --test-options='--match pinned'` against installed
+dependencies. Both source archives package the same fixture. The test
+compares the operation rows including reviewed tiers and scope, and checks
+the documented actions for all three WebSocket families. Keep the snapshot
+independent of the installed library when reviewing changes.
+
+## Refreshing the source
+
+1. Save the raw Swagger bytes and digest outside the package. Check for
+   duplicate keys before ordinary JSON decoding. The known duplicate is
+   `definitions.InstitutionalPortfolio`, whose two values are equal. A new
+   or conflicting duplicate requires review.
+2. Compare the normalized route, query names and requirements, menu and
+   premium fields with the TSV. Review removals, additions and same-count
+   scope changes individually. Check both WebSocket verbs against the
+   provider samples for each family.
+3. Reconcile pricing, the guide and the SDKs separately. Keep policy
+   changes and retired rows in Git history. Check whether each existing
+   exception still applies before refreshing the row.
+4. Update library behavior and its independent witnesses where warranted.
+   Keep the access evidence separate from customer entitlement and live
+   verification.
+
+For a machine-readable diff against a newly downloaded local document:
+
+```sh
+stack exec -- runghc -package=aeson -package=attoparsec tools/CheckProviderSnapshot.hs \
+  /path/to/swagger.json test/fixtures/finnhub-swagger-coverage.tsv
+```
+
+Record the SHA-256 separately. The refresh check rejects conflicting
+duplicates, checks the six actions in the guide's JavaScript examples and
+flags the filing-download exception for review if Swagger gains a
+response declaration. Review access evidence whenever the pricing page
+changes, even when the Swagger premium flag stays the same.
+
+## Known source differences
+
+- Airline prices and US COVID data appear in Swagger outside the guide
+  menu. Both remain pure pending lifecycle evidence.
+- The filing download response is unspecified in Swagger; the public
+  library interprets a successful response as bounded opaque bytes via
+  the transport or bytes supplied by the pure caller.
+- The indicator description models options as a GET body in Swagger.
+  Provider examples send options such as timeperiod as query parameters.
+- The guide supplies seven additional reference-list links, CSV modes and
+  a spending archive selector. Alternate formats and SDK-only routes have
+  their own evidence in [#24](https://github.com/black-belt-badger/finnhub-api/issues/24).
+- Stream command evidence comes from the
+  [trade](https://finnhub.io/docs/api/websocket-trades),
+  [news](https://finnhub.io/docs/api/websocket-news) and
+  [press release](https://finnhub.io/docs/api/websocket-press-releases)
+  examples. Premium stream examples exercise the suffix on the action.
