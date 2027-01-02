@@ -124,3 +124,17 @@ price, technical and bond contracts for a localhost fixture. The default
 client and account tests retain their existing allowlist. Check
 `supportedLocalContracts` for the exact local coverage and the operation
 catalog for provider access.
+
+### Financial statements and earnings estimates
+
+`Finnhub.Statements` provides typed requests for standardized statements,
+earnings estimates, the full company profile and institutional holdings.
+Statement rows retain provider-defined line names and exact JSON values.
+An estimate can have a fiscal period with a missing range endpoint. The
+full profile preserves numeric and text employee counts as distinct values.
+
+Finnhub documents a one-year results limit for institutional portfolio
+queries. Supply explicit date bounds and choose smaller windows if
+necessary. The client sends the supplied dates as written. Institutional
+queries have no page token, and an empty collection terminates that query.
+The [typed fixtures](test/StatementsSpec.hs) run from both source archives.
