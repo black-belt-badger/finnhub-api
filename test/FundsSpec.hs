@@ -35,7 +35,7 @@ fundsSpec = describe "fund and economic consumers" $ do
   it "discovers a country code and uses it verbatim, preserving irregular observations" $ do
     codesOperation <- checked economicCodes
     codes <- view codesOperation "[{\"code\":\"SYN.Q\",\"country\":\"SYN\",\"unit\":\"index\"}]"
-    codes `shouldBe` [EconomicCode (Just "SYN.Q") (Just "SYN") Nothing (Just "index")]
+    codes `shouldBe` [EconomicIndicator (Just "SYN.Q") (Just "SYN") Nothing (Just "index")]
     operation <- checked (economicSeries "SYN.Q")
     requestQuery (describeRequest operation) `shouldBe` [("code","SYN.Q")]
     series <- view operation "{\"code\":\"SYN.Q\",\"data\":[{\"date\":\"2024-02-29\",\"value\":0},{\"date\":\"2024-11-30\",\"value\":null}]}"
