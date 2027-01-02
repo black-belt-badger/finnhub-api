@@ -314,7 +314,7 @@ catalog =
   , get CompanyPretaxIncomeEstimates "company-pretax-income-estimates" "stock/pretax-income-estimate" [ticker] emptyData
   , get PriceTarget "price-target" "stock/price-target" [ticker] (field "targetMean" (Number 23))
   , get CompanyRevenueEstimates "company-revenue-estimates" "stock/revenue-estimate" [ticker] emptyData
-  , get UpgradeDowngrade "upgrade-downgrade" "stock/upgrade-downgrade" [ticker] (row "symbol" (String "SYN"))
+  , get UpgradeDowngrade "upgrade-downgrade" "stock/upgrade-downgrade" datesForSymbol (Present (toJSON [object ["symbol" .= String "SYN", "fromGrade" .= String "Hold", "toGrade" .= String "Buy", "gradeTime" .= Number 1709164800]]))
 
   , get IsinChange "isin-change" "ca/isin-change" dates emptyData
   , get SymbolChange "symbol-change" "ca/symbol-change" dates emptyData
