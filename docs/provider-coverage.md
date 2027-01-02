@@ -129,3 +129,10 @@ SDK's additional price-metrics date parameter remains outside the
 supported request. The response exposes the returned date and keeps its
 dynamic metric keys as an object. Revenue line items and sector metric
 definitions also remain dynamic. Filing and release URLs are inert text.
+
+`Finnhub.FundData` adds fund profiles, allocations, geographic and
+sector exposures, index constituents and economic releases. Weights and
+release values preserve decimal precision. A reported zero remains
+distinct from an absent value. Dates, release times and identifiers
+remain provider text. EET and PAI expose the ISIN and disclosure object.
+Their dynamic disclosure keys and null values remain intact.

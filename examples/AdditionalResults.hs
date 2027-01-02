@@ -5,6 +5,7 @@ module Main (main) where
 import Finnhub (QueryValue (QueryText), Response (Observed), interpretResponse)
 import qualified Finnhub.Analyst as Analyst
 import qualified Finnhub.CompanyData as Company
+import qualified Finnhub.FundData as Funds
 import Finnhub.MarketData
 import Finnhub.Typed (typedValue)
 
@@ -32,5 +33,13 @@ main = do
       | Just [owner] <- Company.fundOwnershipOwnership (typedValue result)
       , Company.fundOwnerShare owner == Just 0
       , Company.fundOwnerFilingDate owner == Just "2027-01-02" -> pure ()
+    other -> fail (show other)
+  calendar <- either (fail . show) pure (Funds.economicCalendar [])
+  case interpretResponse calendar 200 "{\"economicCalendar\":[{\"actual\":0,\"unit\":\"%\",\"time\":\"2027-01-02 12:00:00\"}]}" of
+    Right (Observed result)
+      | Just [release] <- Funds.economicCalendarResultsEconomicCalendar (typedValue result)
+      , Funds.economicReleaseActual release == Just 0
+      , Funds.economicReleaseEstimate release == Nothing
+      , Funds.economicReleaseUnit release == Just "%" -> pure ()
     other -> fail (show other)
   putStrLn "PASS synthetic typed REST consumers"

@@ -8,7 +8,7 @@ bond-yield-curve	GET	/bond/yield-curve	Listed	premium	Paid	code*	extended loopba
 isin-change	GET	/ca/isin-change	Listed	premium	Paid	from*,to*	extended loopback	dedicated view
 symbol-change	GET	/ca/symbol-change	Listed	premium	Paid	from*,to*	extended loopback	dedicated view
 earnings-calendar	GET	/calendar/earnings	Listed	unmarked	FreeWithinLimits	from,international,symbol,to	ordinary client	dedicated view
-economic-calendar	GET	/calendar/economic	Listed	premium	Paid	from,to	extended loopback	validated JSON
+economic-calendar	GET	/calendar/economic	Listed	premium	Paid	from,to	extended loopback	dedicated view
 ipo-calendar	GET	/calendar/ipo	Listed	unmarked	AccessUnconfirmed	from*,to*	ordinary client	dedicated view
 company-news	GET	/company-news	Listed	unmarked	FreeWithinLimits	from*,symbol*,to*	ordinary client	dedicated view
 country	GET	/country	Listed	unmarked	FreeWithinLimits		ordinary client	dedicated view
@@ -19,11 +19,11 @@ crypto-profile	GET	/crypto/profile	Listed	premium	Paid	symbol*	extended loopback
 crypto-symbols	GET	/crypto/symbol	Listed	unmarked	AccessUnconfirmed	exchange*	ordinary client	dedicated view
 economic-data	GET	/economic	Listed	premium	Paid	code*	extended loopback	dedicated view
 economic-code	GET	/economic/code	Listed	premium	Paid		extended loopback	dedicated view
-etfs-allocation	GET	/etf/allocation	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
-etfs-country-exposure	GET	/etf/country	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+etfs-allocation	GET	/etf/allocation	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
+etfs-country-exposure	GET	/etf/country	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
 etfs-holdings	GET	/etf/holdings	Listed	premium	Paid	date,isin,skip,symbol	extended loopback	dedicated view
-etfs-profile	GET	/etf/profile	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
-etfs-sector-exposure	GET	/etf/sector	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+etfs-profile	GET	/etf/profile	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
+etfs-sector-exposure	GET	/etf/sector	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
 fda-committee-meeting-calendar	GET	/fda-advisory-committee-calendar	Listed	unmarked	AccessUnconfirmed		ordinary client	dedicated view
 forex-candles	GET	/forex/candle	Listed	premium	Paid	from*,resolution*,symbol*,to*	extended loopback	dedicated view
 forex-exchanges	GET	/forex/exchange	Listed	unmarked	AccessUnconfirmed		ordinary client	dedicated view
@@ -33,17 +33,17 @@ global-filings-download	GET	/global-filings/download	Listed	premium	Paid	documen
 global-filings-search-filter	GET	/global-filings/filter	Listed	premium	Paid	field*,source	extended loopback	validated JSON
 global-filings-search	POST	/global-filings/search	Listed	premium	Paid		extended loopback	dedicated view
 search-in-filing	POST	/global-filings/search-in-filing	Listed	premium	Paid		extended loopback	validated JSON
-indices-constituents	GET	/index/constituents	Listed	premium	Paid	symbol*	extended loopback	validated JSON
+indices-constituents	GET	/index/constituents	Listed	premium	Paid	symbol*	extended loopback	dedicated view
 technical-indicator	GET	/indicator	Listed	premium	Paid	from*,indicator*,resolution*,symbol*,to*	extended loopback	dedicated view
 institutional-ownership	GET	/institutional/ownership	Listed	premium	Paid	cusip*,from*,symbol*,to*	extended loopback	dedicated view
 institutional-portfolio	GET	/institutional/portfolio	Listed	premium	Paid	cik*,from*,to*	extended loopback	dedicated view
 institutional-profile	GET	/institutional/profile	Listed	premium	Paid	cik	extended loopback	dedicated view
-mutual-fund-country-exposure	GET	/mutual-fund/country	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
-mutual-fund-eet	GET	/mutual-fund/eet	Listed	premium	Paid	isin*	extended loopback	validated JSON
-mutual-fund-eet-pai	GET	/mutual-fund/eet-pai	Listed	premium	Paid	isin*	extended loopback	validated JSON
+mutual-fund-country-exposure	GET	/mutual-fund/country	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
+mutual-fund-eet	GET	/mutual-fund/eet	Listed	premium	Paid	isin*	extended loopback	dedicated view
+mutual-fund-eet-pai	GET	/mutual-fund/eet-pai	Listed	premium	Paid	isin*	extended loopback	dedicated view
 mutual-fund-holdings	GET	/mutual-fund/holdings	Listed	premium	Paid	isin,skip,symbol	extended loopback	dedicated view
-mutual-fund-profile	GET	/mutual-fund/profile	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
-mutual-fund-sector-exposure	GET	/mutual-fund/sector	Listed	premium	Paid	isin,symbol	extended loopback	validated JSON
+mutual-fund-profile	GET	/mutual-fund/profile	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
+mutual-fund-sector-exposure	GET	/mutual-fund/sector	Listed	premium	Paid	isin,symbol	extended loopback	dedicated view
 market-news	GET	/news	Listed	unmarked	AccessUnconfirmed	category*,minId	ordinary client	dedicated view
 news-sentiment	GET	/news-sentiment	Listed	premium	Paid	symbol*	extended loopback	dedicated view
 press-releases	GET	/press-releases	Listed	premium	Paid	from,symbol*,to	extended loopback	dedicated view
