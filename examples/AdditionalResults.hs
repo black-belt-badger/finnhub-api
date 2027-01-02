@@ -3,6 +3,7 @@
 module Main (main) where
 
 import Finnhub (QueryValue (QueryText), Response (Observed), interpretResponse)
+import qualified Finnhub.Analyst as Analyst
 import Finnhub.MarketData
 import Finnhub.Typed (typedValue)
 
@@ -13,5 +14,14 @@ main = do
     Right (Observed result)
       | stockBidAskBid (typedValue result) == Just 0.01234567890123456789
       , stockBidAskTimestampMillis (typedValue result) == Just 1700000000000 -> pure ()
+    other -> fail (show other)
+  estimates <- either (fail . show) pure $
+    Analyst.analystEstimates Analyst.Revenue [("symbol", QueryText "SYN")]
+  case interpretResponse estimates 200 "{\"data\":[{\"revenueAvg\":0,\"revenueHigh\":3,\"numberAnalysts\":2}]}" of
+    Right (Observed result)
+      | Just [point] <- Analyst.analystEstimatesRows (typedValue result)
+      , Analyst.estimateAverage point == Just 0
+      , Analyst.estimateLow point == Nothing
+      , Analyst.estimateAnalystCount point == Just 2 -> pure ()
     other -> fail (show other)
   putStrLn "PASS synthetic typed REST consumers"
