@@ -122,3 +122,10 @@ per-share estimates retain their provider units. The earlier EPS view
 remains available in `Finnhub.Statements`. Price targets keep their
 reported update date as text, while grade changes carry a Unix
 timestamp in seconds.
+
+`Finnhub.CompanyData` adds dated changes, reported ownership, company
+history, press release metadata, and company and sector measures. The
+SDK's additional price-metrics date parameter remains outside the
+supported request. The response exposes the returned date and keeps its
+dynamic metric keys as an object. Revenue line items and sector metric
+definitions also remain dynamic. Filing and release URLs are inert text.
