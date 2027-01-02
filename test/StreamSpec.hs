@@ -40,3 +40,40 @@ streamSpec = describe "stream frames" $ do
     shouldBe (decodeFrame "{\"type\":\"trade\"}") (Left InvalidFrameShape)
     shouldBe (decodeFrame "{\"type\":\"trade\",\"data\":[{\"s\":\"A\",\"p\":1,\"t\":2,\"v\":0},{\"s\":\"B\"}]}") (Left InvalidFrameShape)
     shouldBe (decodeFrame "{\"type\":\"trade\",\"data\":[{\"s\":\"A\",\"p\":1,\"t\":2.5,\"v\":0}]}") (Left InvalidFrameShape)
+  it "encodes premium and Enterprise suffixes for both commands" $ do
+    news <- either (fail . show) pure (newsSubscription "SYN")
+    press <- either (fail . show) pure (pressReleaseSubscription "SYN")
+    let check command verb target = shouldBe (eitherDecodeStrict' (encodeCommand command))
+          (Right (object ["type" .= String verb, "symbol" .= String target]))
+    check (Subscribe news) "subscribe" "SYN-news"
+    check (Unsubscribe news) "unsubscribe" "SYN-news"
+    check (Subscribe press) "subscribe" "SYN-pr"
+    check (Unsubscribe press) "unsubscribe" "SYN-pr"
+    shouldBe (streamAccess (subscriptionFamily news)) PremiumNews
+    shouldBe (streamAccess (subscriptionFamily press)) EnterprisePress
+  it "preserves both numeric news identifiers, links and sparse fields" $ do
+    case fmap frameEvent (decodeFrame "{\"type\":\"news\",\"data\":[{\"id\":9007199254740993,\"datetime\":0,\"related\":\"SYN\",\"headline\":\"Update\",\"url\":\"https://example.invalid/article\"},{\"urlId\":123,\"related\":\"SYN\",\"image\":null}]}") of
+      Right (NewsBatch [a, b]) -> do
+        shouldBe (newsId a) (Just 9007199254740993)
+        shouldBe (newsTimestampSeconds a) (Just 0)
+        shouldBe (newsUrl a) (Just "https://example.invalid/article")
+        shouldBe (newsUrlId b) (Just 123)
+        shouldBe (newsHeadline b) Nothing
+        shouldBe (Fields.lookup "image" (newsFields b)) (Just Null)
+      other -> expectationFailure (show other)
+  it "accepts the pr tag and the documented news tag when release fields disambiguate it" $ do
+    let fields = "\",\"data\":[{\"symbol\":\"SYN,OTHER\",\"fullText\":\"https://example.invalid/release\"}]}"
+        parse tag = fmap frameEvent (decodeFrame ("{\"type\":\"" <> tag <> fields))
+    shouldBe (parse "pr") (parse "news")
+    case parse "news" of
+      Right (PressReleaseBatch [row]) -> do
+        shouldBe (pressFullTextUrl row) (Just "https://example.invalid/release")
+        shouldBe (pressHeadline row) Nothing
+      other -> expectationFailure (show other)
+  it "keeps ambiguous news-tagged frames out of both typed batches" $ do
+    let parse = fmap frameEvent . decodeFrame
+    shouldBe (parse "{\"type\":\"news\",\"data\":[{\"headline\":\"shared\"}]}") (Right AmbiguousNews)
+    shouldBe (parse "{\"type\":\"news\",\"data\":[{\"id\":1},{\"symbol\":\"SYN\"}]}") (Right AmbiguousNews)
+    shouldBe (parse "{\"type\":\"news\",\"data\":[{\"id\":1,\"fullText\":\"https://example.invalid/\"}]}") (Right AmbiguousNews)
+    shouldBe (parse "{\"type\":\"news\",\"data\":[{\"urlId\":\"wrong\"}]}") (Left InvalidFrameShape)
+    shouldBe (parse "{\"type\":\"pr\",\"data\":[{\"datetime\":1.5}]}") (Left InvalidFrameShape)

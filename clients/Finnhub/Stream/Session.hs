@@ -21,6 +21,7 @@ import Data.IORef (atomicModifyIORef', newIORef, writeIORef)
 import Data.Int (Int64)
 import Data.Set (Set)
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import Finnhub.Stream
 import qualified Network.Connection as Connection
 import Network.HTTP.Types.URI (urlEncode)
@@ -227,10 +228,18 @@ connected config session ws = race_ (syncSubscriptions Set.empty) receive
       receive
 
 eligible :: Set Subscription -> Delivery -> Maybe Delivery
-eligible targets (StreamData (TradeBatch trades)) =
-  let filtered = filter (\trade -> either (const False) (`Set.member` targets)
-        (tradeSubscription (tradeSymbol trade))) trades
-  in if null filtered && not (null trades) then Nothing else Just (StreamData (TradeBatch filtered))
+eligible targets (StreamData event) = case event of
+  TradeBatch trades -> filterBatch TradeBatch (matches tradeSubscription . tradeSymbol) trades
+  NewsBatch news -> filterBatch NewsBatch (matchesAny newsSubscription . newsRelated) news
+  PressReleaseBatch releases ->
+    filterBatch PressReleaseBatch (matchesAny pressReleaseSubscription . pressSymbols) releases
+  _ -> Just (StreamData event)
+  where
+    matches build symbol = either (const False) (`Set.member` targets) (build symbol)
+    matchesAny build = maybe False (any (matches build . Text.strip) . Text.splitOn ",")
+    filterBatch batch keep items =
+      let kept = filter keep items
+      in if null kept && not (null items) then Nothing else Just (StreamData (batch kept))
 eligible _ delivery = Just delivery
 
 -- Synchronous failures may contain a request URL with the API token.
