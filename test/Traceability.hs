@@ -138,10 +138,10 @@ hasEntryPoints package =
     && case (library package, subLibraries package, testSuites package, executables package) of
       (Just lib, [client], [suite], executables') ->
         sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/AlternativeData", "Finnhub/Discovery", "Finnhub/Events", "Finnhub/Fundamentals", "Finnhub/Stream", "Finnhub/Typed"]
-          && map toFilePath (exposedModules client) == ["Finnhub/Client"]
+          && sort (map toFilePath (exposedModules client)) == ["Finnhub/Client", "Finnhub/Stream/Session"]
           && case testInterface suite of
             TestSuiteExeV10 _ file -> file == "Spec.hs"
-              && sort (map modulePath executables') == ["HttpQuote.hs", "Main.hs"]
+              && sort (map modulePath executables') == ["HttpQuote.hs", "Main.hs", "StreamSession.hs"]
             _ -> False
       _ -> False
 
@@ -224,6 +224,7 @@ components =
   [ Entry "component" "library" "API" "public-api" "Finnhub"
   , Entry "component" "transport" "API" "http-transport" "Finnhub.Client"
   , Entry "component" "finnhub-http-example" "Example" "loopback-example" "Main"
+  , Entry "component" "finnhub-stream-example" "Example" "loopback-stream" "Main"
   , Entry "component" "contracts" "API" "offline-witnesses" "Main"
   , Entry "component" "finnhub-offline-example" "Example" "installed-example" "Main"
   ]

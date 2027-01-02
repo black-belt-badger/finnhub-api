@@ -84,3 +84,16 @@ incoming frames without I/O. A zero-volume row can represent a price update.
 Timestamps are Unix milliseconds. Trade batches retain arrival order and
 original fields. A quiet connection supplies no frame. A received
 `TradeBatch []` is an explicit empty batch. [Finnhub trade stream](https://finnhub.io/docs/api/websocket-trades)
+
+Use `Finnhub.Stream.Session.withSession` with a shared `SessionManager`
+to multiplex subscriptions on one connection per key within that manager.
+The default policy allows 50 subscriptions and uses a bounded receive
+queue. A slow consumer applies backpressure. Reconnects restore the current
+subscription set within the configured attempt budget. Subscribe and
+unsubscribe acknowledge local state changes. The provider sends no
+subscription acknowledgement. Frames for removed subscriptions are filtered.
+The stream sends its key in the handshake query. Session errors exclude raw
+handshake details.
+
+Run `cabal run finnhub-stream-example` for a synthetic, two-symbol
+consumer backed by a loopback WebSocket peer.
