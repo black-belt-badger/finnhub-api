@@ -104,6 +104,7 @@ data Session = Session
   , finished :: TMVar SessionError
   , capacity :: Int
   , allowedSubscription :: Subscription -> Bool
+  , sessionBudget :: Maybe Budget
   }
 
 data SessionError
@@ -139,7 +140,7 @@ withSessionPolicy budget permits (SessionManager active) config use
       if not reserved then pure (Left KeyAlreadyInUse) else do
         session <- atomically $ Session <$> newTVar Map.empty <*> newTVar 0
           <*> newTBQueue (fromIntegral (queueCapacity config)) <*> newEmptyTMVar
-          <*> pure (maxSubscriptions config) <*> pure permits
+          <*> pure (maxSubscriptions config) <*> pure permits <*> pure budget
         Right <$> withAsync (runSession budget config session `finally` finish session SessionEnded)
           (const (use session))
   where
@@ -177,11 +178,24 @@ unsubscribe session target = changeSubscriptions session $ \current -> do
 
 changeSubscriptions
   :: Session -> (Subscriptions -> STM (Either SessionError Bool)) -> IO (Either SessionError Bool)
-changeSubscriptions session change = atomically $ do
-  terminal <- tryReadTMVar (finished session)
-  case terminal of
-    Just reason -> pure (Left reason)
-    Nothing -> readTVar (desired session) >>= change
+changeSubscriptions session change = do
+  expired <- scopeExpired session
+  if expired then do
+    finishExpired session
+    pure (Left (StreamScopeError ScopeExpired))
+  else atomically $ do
+    terminal <- tryReadTMVar (finished session)
+    case terminal of
+      Just reason -> pure (Left reason)
+      Nothing -> readTVar (desired session) >>= change
+
+scopeExpired :: Session -> IO Bool
+scopeExpired session = maybe (pure False) (fmap (== 0) . remainingMicros) (sessionBudget session)
+
+finishExpired :: Session -> IO ()
+finishExpired session = atomically $ do
+  void (flushTBQueue (pending session))
+  void (tryPutTMVar (finished session) (StreamScopeError ScopeExpired))
 
 -- | Wait for a frame or for the session to finish. Buffered rows for
 -- subscriptions that have since been removed are discarded.
@@ -203,6 +217,8 @@ tryReadDelivery session = receiveQueued session False
 
 receiveQueued :: Session -> Bool -> IO (Maybe (Either SessionError Delivery))
 receiveQueued session blocking = do
+  expired <- scopeExpired session
+  when expired (finishExpired session)
   result <- atomically $ do
     item <- (Just . Right <$> readTBQueue (pending session))
       `orElse` (Just . Left <$> readTMVar (finished session))
@@ -227,17 +243,20 @@ runSession budget config session = case budget of
   Just limit -> do
     lifetime <- remainingMicros limit
     if lifetime == 0 then expire
-      else race_ (threadDelay lifetime >> expire) (connect (reconnectAttempts config))
+      else race_ (race_ (threadDelay lifetime >> expire) (atomically (void (readTMVar (finished session)))))
+        (connect (reconnectAttempts config))
   where
-    expire = finish session (StreamScopeError ScopeExpired)
+    expire = finishExpired session
     connect retries = do
       permit <- maybe (pure (Right ())) claimAttempt budget
       case permit of
         Left err -> finish session (StreamScopeError err)
         Right () -> do
           _ <- tryNetwork (openConnection config (connected config session))
-          if retries == 0 then finish session ReconnectLimitReached
-            else threadDelay (reconnectDelayMicros config) >> connect (retries - 1)
+          ended <- atomically (not <$> isEmptyTMVar (finished session))
+          unless ended $
+            if retries == 0 then finish session ReconnectLimitReached
+              else threadDelay (reconnectDelayMicros config) >> connect (retries - 1)
 
 openConnection :: SessionConfig -> WS.ClientApp () -> IO ()
 openConnection config use = do
@@ -286,9 +305,13 @@ connected config session ws = do
         if current == sent then retry else pure current
       sentAll <- timeout (handshakeTimeoutMicros config) $ do
         let changed from to = Map.keys (Map.filterWithKey (\key generation -> Map.lookup key to /= Just generation) from)
-        mapM_ (WS.sendTextData ws . encodeCommand . Unsubscribe) (changed sent target)
-        mapM_ (WS.sendTextData ws . encodeCommand . Subscribe) (changed target sent)
-      mapM_ (const (syncSubscriptions target)) sentAll
+        mapM_ (sendCommand . Unsubscribe) (changed sent target)
+        mapM_ (sendCommand . Subscribe) (changed target sent)
+      expired <- scopeExpired session
+      if expired then finishExpired session else mapM_ (const (syncSubscriptions target)) sentAll
+    sendCommand command = do
+      expired <- scopeExpired session
+      unless expired (WS.sendTextData ws (encodeCommand command))
     receive = do
       bytes <- WS.receiveData ws
       let delivery = case decodeFrame bytes of
@@ -296,10 +319,12 @@ connected config session ws = do
             Right frame -> StreamData (case frameEvent frame of
               ProviderStreamError _ -> ProviderStreamError Nothing
               event -> event)
-      atomically $ do
-        targets <- readTVar (desired session)
-        mapM_ (writeTBQueue (pending session) . (,) targets) (eligible (Map.keysSet targets) delivery)
-      receive
+      expired <- scopeExpired session
+      if expired then finishExpired session else do
+        atomically $ do
+          targets <- readTVar (desired session)
+          mapM_ (writeTBQueue (pending session) . (,) targets) (eligible (Map.keysSet targets) delivery)
+        receive
 
 eligible :: Set Subscription -> Delivery -> Maybe Delivery
 eligible targets (StreamData event) = case event of
