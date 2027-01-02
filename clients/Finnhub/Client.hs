@@ -33,6 +33,7 @@ import qualified Data.Text as Text
 import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 import Data.Time (defaultTimeLocale, diffUTCTime, parseTimeM)
 import qualified Finnhub as F
+import Finnhub.ReferenceLists (referenceContracts)
 import Finnhub.Client.Pacing (Clock (..), Gate, acquire, newGate, systemClock)
 import qualified Network.HTTP.Client as HTTP
 import Network.HTTP.Client.TLS (tlsManagerSettings)
@@ -165,7 +166,7 @@ supportedLocalContracts :: [F.Contract]
 supportedLocalContracts = filter localEnabled F.supportedContracts
 
 localEnabled :: F.Contract -> Bool
-localEnabled contract = enabled contract
+localEnabled contract = enabled contract || contract `elem` referenceContracts
   || F.lifecycle contract == F.Listed && case F.method contract of
     F.GET -> F.operationId contract `elem` (localPrices ++ localFinancials ++ localFunds ++ localAlternative ++ localFilingGets)
     F.POST -> F.operationId contract `elem` ["ai-chat", "global-filings-search", "search-in-filing"]
