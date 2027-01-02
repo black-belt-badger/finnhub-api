@@ -243,7 +243,8 @@ runSession budget config session = case budget of
   Just limit -> do
     lifetime <- remainingMicros limit
     if lifetime == 0 then expire
-      else race_ (threadDelay lifetime >> expire) (connect (reconnectAttempts config))
+      else race_ (race_ (threadDelay lifetime >> expire) (atomically (void (readTMVar (finished session)))))
+        (connect (reconnectAttempts config))
   where
     expire = finishExpired session
     connect retries = do

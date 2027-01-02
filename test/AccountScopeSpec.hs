@@ -110,6 +110,7 @@ accountScopeSpec = describe "account-scoped transport" $ do
     grant <- checked (WS.grantSubscription "US" trade)
     start <- getCurrentTime
     wall <- newIORef start
+    closed <- newEmptyMVar
     let clock = HTTP.systemClock {HTTP.wallTime = readIORef wall}
     -- The peer accepts a handshake and stays available. A denied command
     -- must be rejected before it can enter the session's desired set.
@@ -117,7 +118,7 @@ accountScopeSpec = describe "account-scoped transport" $ do
       Wire.sendTextData conn ("{\"type\":\"ping\"}" :: ByteString)
       observed <- try (Wire.receiveData conn :: IO ByteString)
       case observed of
-        Left (Wire.CloseRequest _ _) -> pure ()
+        Left (Wire.CloseRequest _ _) -> putMVar closed ()
         other -> expectationFailure (show other)) $ \port -> do
       let config = WS.defaultSessionConfig (WS.LocalWebSocket port) "sentinel"
       scope <- WS.newStreamScope clock config (addUTCTime 60 start) 1 [grant] >>= checked
@@ -126,6 +127,7 @@ accountScopeSpec = describe "account-scoped transport" $ do
         writeIORef wall (addUTCTime 61 start)
         WS.subscribe session trade >>= flip shouldBe (Left (WS.StreamScopeError HTTP.ScopeExpired))
         WS.readDelivery session >>= flip shouldBe (Left (WS.StreamScopeError HTTP.ScopeExpired))
+        takeMVar closed
       result `shouldBe` Right ()
 
   it "discards old subscription generations and starts the next socket with a clean queue" $ Peer.tested $ do
