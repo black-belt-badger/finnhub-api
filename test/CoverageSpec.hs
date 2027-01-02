@@ -42,8 +42,8 @@ coverageSpec = describe "pinned Finnhub coverage" $ do
     length rows `shouldBe` 117
     count (\(Row _ _ _ menu _ _ _ _ _) -> menu) "Listed" `shouldBe` 115
     count (\(Row _ _ _ _ premium _ _ _ _) -> premium) "premium" `shouldBe` 88
-    count (\(Row _ _ _ _ _ _ _ _ view) -> view) "validated JSON" `shouldBe` 60
-    count (\(Row _ _ _ _ _ _ _ _ view) -> view) "dedicated view" `shouldBe` 56
+    count (\(Row _ _ _ _ _ _ _ _ view) -> view) "validated JSON" `shouldBe` 47
+    count (\(Row _ _ _ _ _ _ _ _ view) -> view) "dedicated view" `shouldBe` 69
     count (\(Row _ _ _ _ _ _ _ _ view) -> view) "opaque bytes" `shouldBe` 1
 
   it "matches the six published command actions using an independent symbol" $ do

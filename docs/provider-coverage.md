@@ -115,3 +115,10 @@ go through `technicalIndicatorWithOptions`; the view projects the column
 named by the requested indicator. FX quote maps and pattern points
 retain their dynamic keys and values. All views retain the original
 validated response through `typedJSON`.
+
+`Finnhub.Analyst` keeps each estimate metric explicit while projecting
+the same period, year, quarter, bounds and analyst count. Monetary and
+per-share estimates retain their provider units. The earlier EPS view
+remains available in `Finnhub.Statements`. Price targets keep their
+reported update date as text, while grade changes carry a Unix
+timestamp in seconds.
