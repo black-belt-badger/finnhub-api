@@ -47,9 +47,8 @@ offline operations and their accepted arguments. For example,
 the latest-transactions query. The endpoint requires that key even when its
 value is empty. Optional parameters are omitted when absent.
 
-The provider limits institutional ownership and portfolio data to one year
-at a time. The offline builders check ISO dates and their ordering.
-Local enforcement of the one-year window is unverified.
+The institutional ownership and portfolio builders validate the one-year
+request limit offline.
 
 `aiChat` and `searchInFiling` build JSON POST requests. AI Chat supports
 ordinary JSON and rejects streaming requests. Its `relatedQueries` and
@@ -156,10 +155,12 @@ Statement rows retain provider-defined line names and exact JSON values.
 An estimate can have a fiscal period with a missing range endpoint. The
 full profile preserves numeric and text employee counts as distinct values.
 
-Finnhub documents a one-year results limit for institutional portfolio
-queries. Supply explicit date bounds and choose smaller windows if
-necessary. The client sends the supplied dates as written. Institutional
-queries have no page token, and an empty collection terminates that query.
+Institutional ownership and portfolio queries accept an end date on or
+before the start's next calendar anniversary. For a February 29 start,
+the last allowed end date is February 28 of the following year. Both the
+typed and generic REST builders reject a longer window with `InvalidInput "to"`.
+Accepted dates are sent as supplied. Institutional queries have no page
+token, and an empty collection terminates that query.
 The [typed fixtures](https://github.com/black-belt-badger/finnhub-api/blob/main/test/StatementsSpec.hs) run from both source archives.
 
 ### Fund holdings and economic series

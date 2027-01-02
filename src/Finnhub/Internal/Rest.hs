@@ -30,7 +30,7 @@ import Data.Maybe (catMaybes)
 import qualified Data.Scientific as Scientific
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Data.Time.Calendar (Day)
+import Data.Time.Calendar (Day, addGregorianYearsClip)
 import Finnhub.Internal.Operation
 import Finnhub.Internal.RestCatalog
 
@@ -78,6 +78,7 @@ buildGet endpoint supplied extras = do
   verifyRangeOrder supplied
   mapM_ (checkRule supplied) (endpointRules spec)
   query <- catMaybes <$> traverse (encodeParameter supplied) parameters
+  verifyInstitutionalWindow endpoint supplied
   options <- encodeOptions (map queryKey parameters) extras
   let shape = case (endpoint, lookup "indicator" supplied, endpointResponse spec) of
         (TechnicalIndicator, Just (QueryText name), ResultStatus (ObjectShape fields) _) ->
@@ -112,6 +113,14 @@ verifyRangeOrder supplied = case (lookup "from" supplied, lookup "to" supplied) 
   (Just (QueryDate first), Just (QueryDate lastDay)) | first > lastDay -> Left ReversedDates
   (Just (QueryInteger first), Just (QueryInteger lastSecond)) | first > lastSecond -> Left ReversedDates
   _ -> Right ()
+
+verifyInstitutionalWindow :: RestEndpoint -> [(Text, QueryValue)] -> Either ValidationError ()
+verifyInstitutionalWindow endpoint supplied =
+  case (lookup "from" supplied, lookup "to" supplied) of
+    (Just (QueryDate first), Just (QueryDate lastDay))
+      | endpoint `elem` [InstitutionalOwnership, InstitutionalPortfolio]
+      , lastDay > addGregorianYearsClip 1 first -> Left (InvalidInput "to")
+    _ -> Right ()
 
 checkRule :: [(Text, QueryValue)] -> QueryRule -> Either ValidationError ()
 checkRule supplied rule = case rule of
