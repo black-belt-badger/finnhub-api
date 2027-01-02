@@ -11,12 +11,12 @@ on both libraries:
 
 ```cabal
 build-depends:
-    finnhub-api ^>=0.1.0.0,
-    finnhub-api:transport ^>=0.1.0.0
+    finnhub-api ^>=0.1.0.1,
+    finnhub-api:transport ^>=0.1.0.1
 ```
 
 The package is tested with GHC 9.10.3. See the [changelog](https://github.com/black-belt-badger/finnhub-api/blob/main/CHANGELOG.md)
-for the scope of version 0.1.0.0.
+for the scope of version 0.1.0.1.
 
 ## Pure REST contracts
 
