@@ -27,6 +27,8 @@ extra-source-files:
     tools/RenderOperations.hs
     tools/CheckProviderSnapshot.hs
     tools/StorageChecks.hs
+    tools/AssembleHaddock.hs
+    tools/verify-haddock-bundle
 
 source-repository head
     type: git

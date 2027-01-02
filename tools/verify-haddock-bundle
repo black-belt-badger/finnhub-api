@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run from the unpacked Cabal source archive with a staged Stack package DB.
+set -euo pipefail
+
+if (( $# != 2 )); then
+  printf '%s\n' 'Usage: tools/verify-haddock-bundle STACK_PACKAGE_DB OUTPUT_DIRECTORY' >&2
+  exit 2
+fi
+
+package_db=$(realpath -e -- "$1")
+mkdir -p -- "$2"
+output=$(realpath -e -- "$2")
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+version=$(awk '$1 == "version:" { print $2; exit }' finnhub-api.cabal)
+[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]]
+bundle="finnhub-api-$version-docs"
+flags=(--offline --enable-documentation --haddock-for-hackage "-j2"
+  "--builddir=$work/build" "--package-db=$package_db"
+  --prefix=/usr/local --bindir=/usr/local/bin --libdir=/usr/local/lib
+  --dynlibdir=/usr/local/lib --datadir=/usr/local/share
+  --libexecdir=/usr/local/libexec --sysconfdir=/usr/local/etc)
+
+# Cabal writes the same archive name for both targets. Preserve the core first
+# and keep its interfaces in the same build directory for transport Haddock.
+cabal haddock "${flags[@]}" finnhub-api:lib:finnhub-api
+mkdir "$work/core"
+tar -xzf "$work/build/$bundle.tar.gz" -C "$work/core"
+cabal haddock "${flags[@]}" finnhub-api:lib:transport
+mkdir "$work/transport"
+tar -xzf "$work/build/$bundle.tar.gz" -C "$work/transport"
+
+ghc -O1 -Wall -package-db "$package_db" -package aeson -package network-uri -package tagsoup \
+  -outputdir "$work/verifier-build" -o "$work/assemble-haddock" tools/AssembleHaddock.hs
+"$work/assemble-haddock" "$version" finnhub-api.cabal \
+  "$work/core/$bundle" "$work/transport/$bundle" "$work/$bundle"
+
+# Publish the local artifact only after successful assembly and verification.
+pending=$(mktemp "$output/.$bundle.XXXXXXXX")
+trap 'rm -rf -- "$work"; rm -f -- "$pending"' EXIT
+tar --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+  -C "$work" -cf - "$bundle" | gzip -n > "$pending"
+mv -f -- "$pending" "$output/$bundle.tar.gz"
+printf 'Verified Hackage documentation bundle: %s\n' "$output/$bundle.tar.gz"
