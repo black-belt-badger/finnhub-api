@@ -14,6 +14,7 @@ module Finnhub.Client
   , withClient
   , withClientPolicy
   , withLocalClient
+  , withApprovedInternationalFilingsClient
   , supportedLocalContracts
   , supportedHttpContracts
   , execute
@@ -88,8 +89,24 @@ withClientPolicy = withScopedClient enabled
 -- | Exercise additional listed operations through an explicitly loopback-only
 -- connection. This client cannot use a production endpoint.
 withLocalClient :: ClientPolicy -> Clock -> ClientConfig -> (Client -> IO a) -> IO (Either ClientError a)
-withLocalClient policy clock config = case endpoint config of
-  Loopback _ -> withScopedClient localEnabled policy clock config
+withLocalClient = withLoopbackClient localEnabled
+
+-- | Explicitly opt in to an international-filings fixture. This scope
+-- remains loopback-only even when a production token is supplied.
+withApprovedInternationalFilingsClient
+  :: ClientPolicy -> Clock -> ClientConfig -> (Client -> IO a) -> IO (Either ClientError a)
+withApprovedInternationalFilingsClient = withLoopbackClient scope
+  where
+    scope contract = localEnabled contract
+      || F.operationId contract == "international-filings"
+        && F.method contract == F.GET && F.lifecycle contract == F.Listed
+        && F.access contract == F.ApprovalRequired
+
+withLoopbackClient
+  :: (F.Contract -> Bool) -> ClientPolicy -> Clock -> ClientConfig
+  -> (Client -> IO a) -> IO (Either ClientError a)
+withLoopbackClient scope policy clock config = case endpoint config of
+  Loopback _ -> withScopedClient scope policy clock config
   FinnhubHTTPS -> const (pure (Left InvalidConfiguration))
 
 withScopedClient
@@ -150,8 +167,8 @@ supportedLocalContracts = filter localEnabled F.supportedContracts
 localEnabled :: F.Contract -> Bool
 localEnabled contract = enabled contract
   || F.lifecycle contract == F.Listed && case F.method contract of
-    F.GET -> F.operationId contract `elem` (localPrices ++ localFinancials ++ localFunds ++ localAlternative)
-    F.POST -> F.operationId contract == "ai-chat"
+    F.GET -> F.operationId contract `elem` (localPrices ++ localFinancials ++ localFunds ++ localAlternative ++ localFilingGets)
+    F.POST -> F.operationId contract `elem` ["ai-chat", "global-filings-search", "search-in-filing"]
 
 localPrices :: [Text.Text]
 localPrices =
@@ -194,6 +211,9 @@ localAlternative =
   , "supply-chain-relationships", "transcripts", "transcripts-list"
   , "newsroom", "revenue-breakdown2"
   ]
+
+localFilingGets :: [Text.Text]
+localFilingGets = ["global-filings-download", "global-filings-search-filter"]
 
 -- | Execute an enabled operation and classify the response using its pure
 -- interpreter. Transport errors omit exception details and request headers.
@@ -252,7 +272,7 @@ execute (Client manager base policy clock gate scope) operation
     readResponse response = do
       let status = statusCode (HTTP.responseStatus response)
           retryAfter = lookup "Retry-After" (HTTP.responseHeaders response)
-      bytes <- if status >= 200 && status < 300
+      bytes <- if status == 200
         then readBounded (maxBodyBytes policy) (HTTP.responseBody response)
         else pure (Just Bytes.empty)
       pure (status, retryAfter, bytes)

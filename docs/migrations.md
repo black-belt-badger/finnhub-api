@@ -62,3 +62,37 @@ constructor on `Right` before using a quote.
 
 The [response requirements](requirements.md#offline-rest-requirements)
 describe recognized JSON errors and the separate rules for opaque downloads.
+
+## Search and download Global Filings offline
+
+Build a search with `filingSearch`, run it with `searchFilings`, and inspect
+the `Response SearchResults` before selecting a filing. Use the ordered
+`filingSymbols` list for the associated symbols. The decoder also accepts a
+single text `symbol`. Both fields can coexist when they agree.
+
+The [Finnhub search reference](https://api.finnhub.io/docs/api#global-filings-search)
+uses a page number starting at 1. After each response, give
+`Finnhub.Filings.nextFilingPage` the requested page and the number of matches
+accepted before it. It stops on an empty page or when the reported total has
+been reached. A mismatched page or ambiguous progress leaves the next
+request to the caller. Use an application-level page budget for changing
+result sets. Each additional page is a new, explicit POST.
+
+Pass a document ID to `documentId` and use `downloadFiling` to obtain
+complete bytes. The local HTTP client enforces its response-byte cap and
+execution deadline. HTTP 206 and redirects are rejected. A strict provider
+error envelope inside HTTP 200 is classified separately from document data.
+
+From an extracted Stack archive, run `stack test` followed by
+`stack exec finnhub-offline-example`. From an extracted Cabal archive, run
+`cabal test --offline --enable-tests` followed by
+`cabal run --offline finnhub-offline-example` with the package dependencies
+already available. The [example](../examples/Main.hs) uses only supplied
+bytes, and the test suite uses synthetic loopback peers.
+
+`withLocalClient` enables the four listed Global Filings Search endpoints
+locally. The fifth route, international filings, has a separate
+`withApprovedInternationalFilingsClient` fixture opt-in. The provider
+access labels are Paid for the four Global Filings routes and
+Approval Required for international filings. These examples demonstrate
+local transport and make no live requests.

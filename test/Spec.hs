@@ -12,6 +12,7 @@ import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Finnhub
 import EnterpriseSpec (enterpriseSpec)
+import FilingsSpec (filingsSpec)
 import FundsSpec (fundsSpec)
 import PricesSpec (pricesSpec)
 import Replay (alternativeIds, financialIds, fundIds, localGetReplay, priceIds, replaySpec)
@@ -30,11 +31,12 @@ main = hspecWith defaultConfig { configFailOnPending = True } $
 contracts :: Spec
 contracts = do
   replaySpec
-  localGetReplay (priceIds ++ financialIds ++ fundIds ++ alternativeIds)
+  localGetReplay (priceIds ++ financialIds ++ fundIds ++ alternativeIds ++ ["global-filings-search-filter"])
   pricesSpec
   statementsSpec
   fundsSpec
   enterpriseSpec
+  filingsSpec
   streamSpec
   typedSpec
   describe "company-profile2" $ do

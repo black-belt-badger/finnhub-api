@@ -137,7 +137,7 @@ hasEntryPoints package =
   null (foreignLibs package) && null (benchmarks package)
     && case (library package, subLibraries package, testSuites package, executables package) of
       (Just lib, [client], [suite], executables') ->
-        sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/AlternativeData", "Finnhub/Discovery", "Finnhub/Events", "Finnhub/Fundamentals", "Finnhub/Funds", "Finnhub/Prices", "Finnhub/Statements", "Finnhub/Stream", "Finnhub/Typed"]
+        sort (map toFilePath (exposedModules lib)) == ["Finnhub", "Finnhub/AlternativeData", "Finnhub/Discovery", "Finnhub/Events", "Finnhub/Filings", "Finnhub/Fundamentals", "Finnhub/Funds", "Finnhub/Prices", "Finnhub/Statements", "Finnhub/Stream", "Finnhub/Typed"]
           && sort (map toFilePath (exposedModules client)) == ["Finnhub/Client", "Finnhub/Stream/Session"]
           && case testInterface suite of
             TestSuiteExeV10 _ file -> file == "Spec.hs"
