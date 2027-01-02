@@ -111,3 +111,16 @@ fields identify them as releases. Shared-only or mixed rows under the
 and the symbols in `related` or `symbol`, so rows without routing symbols
 remain available through the pure decoder. Article and full-text URLs stay
 as metadata.
+
+### Historical prices on loopback
+
+Use `Finnhub.Prices` for typed candles, stock trades, NBBO and TRACE bond
+trades. Times are Unix seconds for candles and milliseconds for tick pages.
+`nextPage` takes one validated response at a time and stops on a short page
+or the reported total. The caller owns cancellation and the number of pages.
+
+`withLocalClient` in `Finnhub.Client` explicitly enables the additional
+price, technical and bond contracts for a localhost fixture. The default
+client and account tests retain their existing allowlist. Check
+`supportedLocalContracts` for the exact local coverage and the operation
+catalog for provider access.

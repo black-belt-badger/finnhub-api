@@ -13,6 +13,8 @@ module Finnhub.Client
   , systemClock
   , withClient
   , withClientPolicy
+  , withLocalClient
+  , supportedLocalContracts
   , supportedHttpContracts
   , execute
   ) where
@@ -46,7 +48,7 @@ data ClientConfig = ClientConfig
   , token :: Bytes.ByteString
   }
 
-data Client = Client HTTP.Manager HTTP.Request ClientPolicy Clock Gate
+data Client = Client HTTP.Manager HTTP.Request ClientPolicy Clock Gate (F.Contract -> Bool)
 
 -- | Limits apply to one shared client. The execution deadline covers pacing,
 -- retries and I/O. Time fields are in microseconds.
@@ -81,7 +83,19 @@ withClient = withClientPolicy defaultClientPolicy systemClock
 
 -- | Share one manager and pacing state. Supply 'systemClock' in ordinary use.
 withClientPolicy :: ClientPolicy -> Clock -> ClientConfig -> (Client -> IO a) -> IO (Either ClientError a)
-withClientPolicy policy clock config use
+withClientPolicy = withScopedClient enabled
+
+-- | Exercise additional listed operations through an explicitly loopback-only
+-- connection. This client cannot use a production endpoint.
+withLocalClient :: ClientPolicy -> Clock -> ClientConfig -> (Client -> IO a) -> IO (Either ClientError a)
+withLocalClient policy clock config = case endpoint config of
+  Loopback _ -> withScopedClient localEnabled policy clock config
+  FinnhubHTTPS -> const (pure (Left InvalidConfiguration))
+
+withScopedClient
+  :: (F.Contract -> Bool) -> ClientPolicy -> Clock -> ClientConfig
+  -> (Client -> IO a) -> IO (Either ClientError a)
+withScopedClient scope policy clock config use
   | not validPolicy = pure (Left InvalidConfiguration)
   | Bytes.null key || Bytes.any (\c -> c < 33 || c > 126) key = pure (Left InvalidConfiguration)
   | otherwise = case target of
@@ -96,7 +110,7 @@ withClientPolicy policy clock config use
             , HTTP.responseTimeout = HTTP.responseTimeoutMicro (responseTimeoutMicros policy)
             , HTTP.redirectCount = 0
             , HTTP.checkResponse = \_ _ -> pure ()
-            } policy clock gate)
+            } policy clock gate scope)
   where
     validPolicy = callsPerMinute policy > 0 && executionTimeoutMicros policy > 0
       && responseTimeoutMicros policy > 0 && maxBodyBytes policy > 0
@@ -128,12 +142,30 @@ enabled contract =
       , "company-basic-financials", "company-peers", "stock-symbols"
       ]
 
+-- | Supported by the loopback client. Listed here describes transport
+-- coverage. Consult the catalog for account access and live evidence.
+supportedLocalContracts :: [F.Contract]
+supportedLocalContracts = filter localEnabled F.supportedContracts
+
+localEnabled :: F.Contract -> Bool
+localEnabled contract = enabled contract
+  || F.lifecycle contract == F.Listed && F.method contract == F.GET
+    && F.operationId contract `elem` localPrices
+
+localPrices :: [Text.Text]
+localPrices =
+  [ "stock-nbbo", "stock-bidask", "stock-candles", "stock-basic-dividends", "stock-splits", "stock-tick"
+  , "forex-candles", "forex-rates", "crypto-candles", "crypto-profile"
+  , "technical-indicator", "pattern-recognition", "support-resistance", "aggregate-indicator"
+  , "bond-price", "bond-profile", "bond-tick", "bond-yield-curve"
+  ]
+
 -- | Execute an enabled operation and classify the response using its pure
 -- interpreter. Transport errors omit exception details and request headers.
 execute :: Client -> F.Operation a -> IO (Either ClientError (F.Response a))
-execute (Client manager base policy clock gate) operation
+execute (Client manager base policy clock gate scope) operation
   | any ((== "token") . Text.toCaseFold . fst) (F.requestQuery request) = pure (Left ReservedTokenQuery)
-  | not (enabled contract) = pure (Left UnsupportedOperation)
+  | not (scope contract) = pure (Left UnsupportedOperation)
   | otherwise = do
       outcome <- timeout (executionTimeoutMicros policy) (send (maxRetries policy))
       pure (maybe (Left RequestTimedOut) id outcome)
