@@ -286,12 +286,12 @@ catalog =
   , get CryptoProfile "crypto-profile" "crypto/profile" [ticker] (field "name" (String "coin"))
   , get EtfsAllocation "etfs-allocation" "etf/allocation" [ticker] (field "data" (object ["largeBlend" .= Number 7]))
   , get EtfsCountryExposure "etfs-country-exposure" "etf/country" [ticker] (emptyField "countryExposure")
-  , get EtfsHoldings "etfs-holdings" "etf/holdings" [ticker] (emptyField "holdings")
+  , get EtfsHoldings "etfs-holdings" "etf/holdings" [ticker] (Present (object ["atDate" .= String "2024-02-29", "holdings" .= [object ["cusip" .= String "000000001", "percent" .= Number 0.1234567890123456789]]]))
   , get EtfsProfile "etfs-profile" "etf/profile" [ticker] (field "profile" (object ["nav" .= Number 123]))
   , get EtfsSectorExposure "etfs-sector-exposure" "etf/sector" [ticker] (emptyField "sectorExposure")
   , get IndicesConstituents "indices-constituents" "index/constituents" [ticker] (emptyField "constituents")
   , get EconomicCalendar "economic-calendar" "calendar/economic" dates (emptyField "economicCalendar")
-  , get EconomicData "economic-data" "economic" [raw "code" "GDP"] emptyData
+  , get EconomicData "economic-data" "economic" [raw "code" "SYN.Q"] (field "data" (toJSON [object ["date" .= String "2024-02-29", "value" .= Number 0], object ["date" .= String "2024-11-30", "value" .= Null]]))
   , get EconomicCode "economic-code" "economic/code" [] (row "code" (String "SYN"))
   , get Newsroom "newsroom" "stock/newsroom" [ticker] emptyData
   , get RevenueBreakdown2 "revenue-breakdown2" "stock/revenue-breakdown2"
@@ -304,7 +304,7 @@ catalog =
 
   , get MutualFundCountryExposure "mutual-fund-country-exposure" "mutual-fund/country" [ticker] (emptyField "countryExposure")
   , get MutualFundEet "mutual-fund-eet" "mutual-fund/eet" [securityId] (field "isin" (String "US0000000001"))
-  , get MutualFundEetPai "mutual-fund-eet-pai" "mutual-fund/eet-pai" [securityId] (field "isin" (String "US0000000001"))
+  , get MutualFundEetPai "mutual-fund-eet-pai" "mutual-fund/eet-pai" [securityId] (Present (object ["isin" .= String "US0000000001", "data" .= object ["syntheticIntensity" .= Number 0, "syntheticCoverage" .= Null]]))
   , get MutualFundHoldings "mutual-fund-holdings" "mutual-fund/holdings" [ticker] (emptyField "holdings")
   , get MutualFundProfile "mutual-fund-profile" "mutual-fund/profile"
       [ticker] (field "profile" (object ["name" .= String "sample fund"]))
