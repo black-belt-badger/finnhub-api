@@ -2,7 +2,7 @@
 
 -- Expected requests and synthetic responses are independent test data.
 -- Do not infer the paths, arguments or responses from the runtime catalog.
-module Replay (replaySpec) where
+module Replay (replaySpec, localGetReplay, priceIds) where
 
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), encode, object, toJSON, (.=))
@@ -11,24 +11,71 @@ import qualified Data.ByteString as Bytes
 import qualified Data.ByteString.Lazy as Lazy
 import Data.List (nub, sort)
 import Data.Text (Text)
+import Data.Text.Encoding (encodeUtf8)
 import qualified Data.Text as Text
 import Data.Time.Calendar (fromGregorian)
 import Finnhub
+import qualified Finnhub.Client as HTTP
+import qualified HttpFixture as Peer
 import Test.Hspec
 
-data Replay = Replay Text Method Text Expectation
+data Replay = Replay Text Method Text Expectation (Maybe GetReplay)
+
+data GetReplay = GetReplay
+  [(Text, Text)] Fixture (Either ValidationError (Operation RestPayload))
+
+priceIds :: [Text]
+priceIds =
+  [ "stock-nbbo", "stock-bidask", "stock-candles", "stock-basic-dividends", "stock-splits", "stock-tick"
+  , "forex-candles", "forex-rates", "crypto-candles", "crypto-profile"
+  , "technical-indicator", "pattern-recognition", "support-resistance", "aggregate-indicator"
+  , "bond-price", "bond-profile", "bond-tick", "bond-yield-curve"
+  ]
+
+-- Drive the same independent request and response fixtures through the real
+-- HTTP client. The peer validates decoded query pairs in wire order.
+localGetReplay :: [Text] -> Spec
+localGetReplay names = describe "loopback GET replay" $ do
+  it "has one independent fixture per requested operation" $
+    shouldBe (sort [name | (name, _, _) <- entries]) (sort names)
+  forM_ entries $ \(name, route, GetReplay query fixture built) ->
+    it (Text.unpack name) $ Peer.tested $ do
+      operation <- either (fail . show) pure built
+      let wire = Lazy.toStrict (encode (fixtureValue fixture))
+          server listener = do
+            Peer.serve listener $ \socket request -> do
+              shouldBe (Peer.requestVerb request) "GET"
+              shouldBe (Peer.requestPath request) (encodeUtf8 ("/api/v1/" <> route))
+              shouldBe (Peer.requestParameters request)
+                [(encodeUtf8 key, Just (encodeUtf8 value)) | (key, value) <- query]
+              shouldBe (lookup "x-finnhub-token" (Peer.requestHeaders request)) (Just "test-only")
+              shouldBe (Peer.capturedBody request) ""
+              Peer.reply socket "200 OK" [] wire
+            Peer.serve listener $ \socket _ -> Peer.reply socket "429 Too Many Requests" [] "{"
+      Peer.withPeer server $ \port -> do
+        result <- HTTP.withLocalClient HTTP.defaultClientPolicy HTTP.systemClock
+          (HTTP.ClientConfig (HTTP.Loopback port) "test-only") $ \client -> do
+            actual <- HTTP.execute client operation
+            case actual of
+              Right value -> checkFixture fixture value
+              Left err -> expectationFailure (show err)
+            HTTP.execute client operation >>= flip shouldBe (Left (HTTP.RejectedResponse RateLimited))
+        shouldBe result (Right ())
+  where
+    entries = [(name, route, fixture) | Replay name GET route _ (Just fixture) <- catalog, name `elem` names]
+
 
 replaySpec :: Spec
 replaySpec = describe "offline REST replay" $ do
   it "covers each public ID and method/path exactly once" $ do
-    let ids = [name | Replay name _ _ _ <- cases]
-        routes = [(verb, route) | Replay _ verb route _ <- cases]
+    let ids = [name | Replay name _ _ _ _ <- cases]
+        routes = [(verb, route) | Replay _ verb route _ _ <- cases]
     length ids `shouldBe` 117
     nub ids `shouldBe` ids
     nub routes `shouldBe` routes
     sort ids `shouldBe` sort (map operationId supportedContracts)
     restPrefix `shouldBe` ["api", "v1"]
-  forM_ cases $ \(Replay name _ _ check) -> it (Text.unpack name) check
+  forM_ cases $ \(Replay name _ _ check _) -> it (Text.unpack name) check
   where
     cases = dedicated ++ catalog
 
@@ -38,20 +85,21 @@ replay
   -> Either ValidationError (Operation a)
   -> (Operation a -> Expectation)
   -> Replay
-replay name verb route query body built checkSuccess = Replay name verb route $
-  case built of
-    Left err -> expectationFailure (show err)
-    Right operation -> do
-      let request = describeRequest operation
-          contract = requestContract request
-      operationId contract `shouldBe` name
-      supportedContracts `shouldContain` [contract]
-      method contract `shouldBe` verb
-      pathSegments contract `shouldBe` Text.splitOn "/" route
-      requestQuery request `shouldBe` query
-      requestBody request `shouldBe` body
-      checkSuccess operation
-      interpretResponse operation 429 "{" `shouldBe` Left RateLimited
+replay name verb route query body built checkSuccess = Replay name verb route check Nothing
+  where
+    check = case built of
+        Left err -> expectationFailure (show err)
+        Right operation -> do
+          let request = describeRequest operation
+              contract = requestContract request
+          operationId contract `shouldBe` name
+          supportedContracts `shouldContain` [contract]
+          method contract `shouldBe` verb
+          pathSegments contract `shouldBe` Text.splitOn "/" route
+          requestQuery request `shouldBe` query
+          requestBody request `shouldBe` body
+          checkSuccess operation
+          interpretResponse operation 429 "{" `shouldBe` Left RateLimited
 
 dedicated :: [Replay]
 dedicated =
@@ -113,21 +161,34 @@ tickPage =
   ]
 
 get :: RestEndpoint -> Text -> Text -> [Argument] -> Fixture -> Replay
-get endpoint name route args expected =
-  replay name GET route [(key, wire) | (key, _, wire) <- args] Nothing
-    (restOperation endpoint [(key, input) | (key, input, _) <- args]) (checkPayload expected)
+get endpoint name route args fixture =
+  case replay name GET route query Nothing built (checkPayload fixture) of
+    Replay label verb path check _ -> Replay label verb path check (Just (GetReplay query fixture built))
+  where
+    query = [(key, wire) | (key, _, wire) <- args]
+    built = restOperation endpoint [(key, input) | (key, input, _) <- args]
 
 data Fixture = Present Value | Absent Value
 
+fixtureValue :: Fixture -> Value
+fixtureValue (Present value) = value
+fixtureValue (Absent value) = value
+
 checkPayload :: Fixture -> Operation RestPayload -> Expectation
-checkPayload fixture op = do
-  let (body, expected) = case fixture of
-        Present value -> (value, Observed value)
-        Absent value -> (value, ExplicitNoData value)
-  case interpretResponse op 200 (Lazy.toStrict (encode body)) of
-    Right (Observed payload) -> Observed (restPayloadJSON payload) `shouldBe` expected
-    Right (ExplicitNoData payload) -> ExplicitNoData (restPayloadJSON payload) `shouldBe` expected
-    result -> expectationFailure (show result)
+checkPayload fixture op =
+  case interpretResponse op 200 (Lazy.toStrict (encode (fixtureValue fixture))) of
+    Right value -> checkFixture fixture value
+    Left err -> expectationFailure (show err)
+
+checkFixture :: Fixture -> Response RestPayload -> Expectation
+checkFixture fixture response =
+  let expected = case fixture of
+        Present value -> Observed value
+        Absent value -> ExplicitNoData value
+  in case response of
+    Observed payload -> Observed (restPayloadJSON payload) `shouldBe` expected
+    ExplicitNoData payload -> ExplicitNoData (restPayloadJSON payload) `shouldBe` expected
+    other -> expectationFailure (show other)
 
 field :: Key -> Value -> Fixture
 field key value = Present (object [key .= value])
