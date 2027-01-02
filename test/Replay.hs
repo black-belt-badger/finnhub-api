@@ -57,6 +57,15 @@ fundIds =
   , "mutual-fund-holdings", "mutual-fund-profile", "mutual-fund-sector-exposure"
   ]
 
+alternativeIds :: [Text]
+alternativeIds =
+  [ "bank-branch", "congressional-trading", "earnings-call-live"
+  , "company-earnings-quality-score", "company-esg-score", "company-historical-esg-score"
+  , "investment-themes", "stock-presentation", "social-sentiment"
+  , "supply-chain-relationships", "transcripts", "transcripts-list"
+  , "newsroom", "revenue-breakdown2"
+  ]
+
 -- Drive the same independent request and response fixtures through the real
 -- HTTP client. The peer validates decoded query pairs in wire order.
 localGetReplay :: [Text] -> Spec

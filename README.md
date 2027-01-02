@@ -149,3 +149,32 @@ holdings. Keep each result with its snapshot date.
 Use `economicCodes` to find a series by country and unit, then pass its
 exact code to `economicSeries`. The returned dates and sparse observations
 retain the provider's spacing and order.
+
+### Alternative data and ordinary AI Chat
+
+AI Chat is available through the loopback client for ordered JSON turns
+with streaming disabled. Text and object entries in response metadata stay
+in order. Newsroom, transcript, slide and recording links remain response
+metadata and cause no additional requests.
+
+| Operation ID | Local evidence | Live observations for this milestone | Provider access |
+| --- | --- | --- | --- |
+| bank-branch | Loopback GET | None | Paid |
+| congressional-trading | Loopback GET | None | Paid |
+| earnings-call-live | Loopback GET | None | Paid |
+| company-earnings-quality-score | Loopback GET | None | Paid |
+| company-esg-score | Loopback GET | None | Paid |
+| company-historical-esg-score | Loopback GET | None | Paid |
+| investment-themes | Loopback GET | None | Paid |
+| stock-presentation | Loopback GET | None | Paid |
+| social-sentiment | Loopback GET | None | Paid |
+| supply-chain-relationships | Loopback GET | None | Paid |
+| transcripts | Loopback GET | None | Paid |
+| transcripts-list | Loopback GET | None | Paid |
+| newsroom | Loopback GET | None | Paid |
+| revenue-breakdown2 | Loopback GET | None | Paid |
+| ai-chat | Loopback JSON POST | None | Paid |
+| airline-price-index | Pure fixture, dispatch held | None | Unconfirmed, outside menu |
+| covid-19 | Pure fixture, dispatch held | None | Unconfirmed, outside menu |
+
+Provider access labels come from the [operation inventory](derived/operations.md).

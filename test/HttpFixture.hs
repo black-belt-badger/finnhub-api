@@ -2,7 +2,7 @@
 
 -- | A small, bounded HTTP/1.1 fixture peer. Never binds beyond loopback.
 module HttpFixture
-  ( Captured (..), withPeer, serve, capture, reply, replyWithLength, tested
+  ( Captured (..), withPeer, serve, capture, assertJsonPost, reply, replyWithLength, tested
   ) where
 
 import Control.Concurrent.Async (link, withAsync)
@@ -10,12 +10,14 @@ import Control.Exception (bracket)
 import Control.Monad (unless)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Char8 as C
+import Data.Aeson (Value, eitherDecodeStrict')
 import Data.Char (toLower)
 import Network.HTTP.Types.URI (Query, parseQuery)
 import Network.Socket hiding (socket)
 import qualified Network.Socket as Socket
 import qualified Network.Socket.ByteString as S
 import System.Timeout (timeout)
+import Test.Hspec (Expectation, shouldBe)
 
 data Captured = Captured
   { requestVerb :: B.ByteString
@@ -75,3 +77,12 @@ replyWithLength :: Socket -> B.ByteString -> [(B.ByteString, B.ByteString)] -> I
 replyWithLength socket status headers len bytes = S.sendAll socket
   ("HTTP/1.1 " <> status <> "\r\nConnection: close\r\nContent-Length: " <> C.pack (show len) <> "\r\n"
     <> B.concat [key <> ": " <> value <> "\r\n" | (key, value) <- headers] <> "\r\n" <> bytes)
+
+assertJsonPost :: B.ByteString -> Value -> Captured -> Expectation
+assertJsonPost path body request = do
+  requestVerb request `shouldBe` "POST"
+  requestPath request `shouldBe` path
+  requestParameters request `shouldBe` []
+  lookup "x-finnhub-token" (requestHeaders request) `shouldBe` Just "test-only"
+  lookup "content-type" (requestHeaders request) `shouldBe` Just "application/json"
+  eitherDecodeStrict' (capturedBody request) `shouldBe` Right body
