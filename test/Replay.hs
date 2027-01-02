@@ -361,8 +361,8 @@ catalog =
   , get StockNbbo "stock-nbbo" "stock/bbo" (ticker : tickPage) noTicks
   , get StockBidask "stock-bidask" "stock/bidask" [ticker] (field "b" (Number 10))
   , get StockCandles "stock-candles" "stock/candle" candles noBars
-  , get StockBasicDividends "stock-basic-dividends" "stock/dividend2" [ticker] emptyData
-  , get StockSplits "stock-splits" "stock/split" datesForSymbol emptyArray
+  , get StockBasicDividends "stock-basic-dividends" "stock/dividend2" [ticker] (field "data" (toJSON [object ["exDate" .= String "2024-02-29", "amount" .= Number 0.125]]))
+  , get StockSplits "stock-splits" "stock/split" datesForSymbol (Present (toJSON [object ["date" .= String "2024-02-29", "fromFactor" .= Number 1, "toFactor" .= Number 2]]))
   , get StockTick "stock-tick" "stock/tick" (ticker : tickPage) noTicks
   , get TechnicalIndicator "technical-indicator" "indicator"
       (candles ++ [raw "indicator" "sma"]) (field "sma" (toJSON [Number 12]))
