@@ -20,7 +20,7 @@ module Finnhub.Client
   ) where
 
 import Control.Exception (bracket, try)
-import Data.Aeson (Value (..))
+import Data.Aeson (Value (..), encode)
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as Fields
 import Data.ByteString.Builder (toLazyByteString)
@@ -35,7 +35,7 @@ import qualified Finnhub as F
 import Finnhub.Client.Pacing (Clock (..), Gate, acquire, newGate, systemClock)
 import qualified Network.HTTP.Client as HTTP
 import Network.HTTP.Client.TLS (tlsManagerSettings)
-import Network.HTTP.Types (encodePathSegments, methodGet, renderQuery, statusCode)
+import Network.HTTP.Types (encodePathSegments, methodGet, methodPost, renderQuery, statusCode)
 import System.Timeout (timeout)
 
 -- | Production HTTPS or an HTTP peer on the local loopback interface.
@@ -149,8 +149,9 @@ supportedLocalContracts = filter localEnabled F.supportedContracts
 
 localEnabled :: F.Contract -> Bool
 localEnabled contract = enabled contract
-  || F.lifecycle contract == F.Listed && F.method contract == F.GET
-    && F.operationId contract `elem` (localPrices ++ localFinancials ++ localFunds)
+  || F.lifecycle contract == F.Listed && case F.method contract of
+    F.GET -> F.operationId contract `elem` (localPrices ++ localFinancials ++ localFunds ++ localAlternative)
+    F.POST -> F.operationId contract == "ai-chat"
 
 localPrices :: [Text.Text]
 localPrices =
@@ -185,6 +186,15 @@ localFunds =
   , "mutual-fund-holdings", "mutual-fund-profile", "mutual-fund-sector-exposure"
   ]
 
+localAlternative :: [Text.Text]
+localAlternative =
+  [ "bank-branch", "congressional-trading", "earnings-call-live"
+  , "company-earnings-quality-score", "company-esg-score", "company-historical-esg-score"
+  , "investment-themes", "stock-presentation", "social-sentiment"
+  , "supply-chain-relationships", "transcripts", "transcripts-list"
+  , "newsroom", "revenue-breakdown2"
+  ]
+
 -- | Execute an enabled operation and classify the response using its pure
 -- interpreter. Transport errors omit exception details and request headers.
 execute :: Client -> F.Operation a -> IO (Either ClientError (F.Response a))
@@ -192,13 +202,22 @@ execute (Client manager base policy clock gate scope) operation
   | any ((== "token") . Text.toCaseFold . fst) (F.requestQuery request) = pure (Left ReservedTokenQuery)
   | not (scope contract) = pure (Left UnsupportedOperation)
   | otherwise = do
-      outcome <- timeout (executionTimeoutMicros policy) (send (maxRetries policy))
+      outcome <- timeout (executionTimeoutMicros policy) (send retriesAllowed)
       pure (maybe (Left RequestTimedOut) id outcome)
   where
     request = F.describeRequest operation
     contract = F.requestContract request
+    verb = case F.method contract of
+      F.GET -> methodGet
+      F.POST -> methodPost
+    retriesAllowed = case F.method contract of
+      F.GET -> maxRetries policy
+      F.POST -> 0
+    body = F.requestBody request
     outgoing = base
-      { HTTP.method = methodGet
+      { HTTP.method = verb
+      , HTTP.requestBody = maybe (HTTP.RequestBodyBS Bytes.empty) (HTTP.RequestBodyLBS . encode) body
+      , HTTP.requestHeaders = maybe id (const (("Content-Type", "application/json") :)) body (HTTP.requestHeaders base)
       , HTTP.path = Lazy.toStrict (toLazyByteString (encodePathSegments (F.restPrefix ++ F.pathSegments contract)))
       , HTTP.queryString = renderQuery True
           [(encodeUtf8 k, Just (encodeUtf8 v)) | (k, v) <- F.requestQuery request]

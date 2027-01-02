@@ -46,7 +46,7 @@ test-suite contracts
     hs-source-dirs: test
     ghc-options: -threaded
     main-is: Spec.hs
-    other-modules: FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
+    other-modules: EnterpriseSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
     build-depends:
         finnhub-api,
         finnhub-api:transport,

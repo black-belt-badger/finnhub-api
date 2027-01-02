@@ -2,7 +2,7 @@
 
 -- Expected requests and synthetic responses are independent test data.
 -- Do not infer the paths, arguments or responses from the runtime catalog.
-module Replay (replaySpec, localGetReplay, priceIds, financialIds, fundIds) where
+module Replay (replaySpec, localGetReplay, priceIds, financialIds, fundIds, alternativeIds) where
 
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), encode, object, toJSON, (.=))
@@ -55,6 +55,15 @@ fundIds =
   , "economic-calendar", "economic-data", "economic-code"
   , "mutual-fund-country-exposure", "mutual-fund-eet", "mutual-fund-eet-pai"
   , "mutual-fund-holdings", "mutual-fund-profile", "mutual-fund-sector-exposure"
+  ]
+
+alternativeIds :: [Text]
+alternativeIds =
+  [ "bank-branch", "congressional-trading", "earnings-call-live"
+  , "company-earnings-quality-score", "company-esg-score", "company-historical-esg-score"
+  , "investment-themes", "stock-presentation", "social-sentiment"
+  , "supply-chain-relationships", "transcripts", "transcripts-list"
+  , "newsroom", "revenue-breakdown2"
   ]
 
 -- Drive the same independent request and response fixtures through the real
@@ -272,10 +281,10 @@ catalog =
   , get CompanyEsgScore "company-esg-score" "stock/esg" [ticker] (field "totalESGScore" (Number 0))
   , get CompanyHistoricalEsgScore "company-historical-esg-score" "stock/historical-esg" [ticker] emptyData
   , get InvestmentThemes "investment-themes" "stock/investment-theme" [raw "theme" "sample"] emptyData
-  , get StockPresentation "stock-presentation" "stock/presentation" [ticker] (emptyField "res")
+  , get StockPresentation "stock-presentation" "stock/presentation" [ticker] (field "res" (toJSON [object ["url" .= String "http://127.0.0.1:1/slides", "atTime" .= String "2024-02-29"]]))
   , get SocialSentiment "social-sentiment" "stock/social-sentiment" [ticker] emptyData
   , get SupplyChainRelationships "supply-chain-relationships" "stock/supply-chain" [ticker] emptyData
-  , get Transcripts "transcripts" "stock/transcripts" [raw "id" "call+1"] (emptyField "transcript")
+  , get Transcripts "transcripts" "stock/transcripts" [raw "id" "call+1"] (Present (object ["audio" .= String "http://127.0.0.1:1/recording", "transcript" .= [object ["name" .= String "Speaker", "speech" .= [String "Synthetic transcript"]]]]))
   , get TranscriptsList "transcripts-list" "stock/transcripts/list" [ticker] (emptyField "transcripts")
 
   , get BondPrice "bond-price" "bond/price" (securityId : seconds) noBars
