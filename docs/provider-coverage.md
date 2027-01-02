@@ -39,6 +39,19 @@ independent of the installed library when reviewing changes.
    Keep the access evidence separate from customer entitlement and live
    verification.
 
+For a machine-readable diff against a newly downloaded local document:
+
+```sh
+stack exec -- runghc -package=aeson -package=attoparsec tools/CheckProviderSnapshot.hs \
+  /path/to/swagger.json test/fixtures/finnhub-swagger-coverage.tsv
+```
+
+Record the SHA-256 separately. The refresh check rejects conflicting
+duplicates, checks the six actions in the guide's JavaScript examples and
+flags the filing-download exception for review if Swagger gains a
+response declaration. Review access evidence whenever the pricing page
+changes, even when the Swagger premium flag stays the same.
+
 ## Known source differences
 
 - Airline prices and US COVID data appear in Swagger outside the guide
