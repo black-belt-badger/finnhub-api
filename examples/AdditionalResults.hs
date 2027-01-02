@@ -4,6 +4,7 @@ module Main (main) where
 
 import Finnhub (QueryValue (QueryText), Response (Observed), interpretResponse)
 import qualified Finnhub.Analyst as Analyst
+import qualified Finnhub.CompanyData as Company
 import Finnhub.MarketData
 import Finnhub.Typed (typedValue)
 
@@ -23,5 +24,13 @@ main = do
       , Analyst.estimateAverage point == Just 0
       , Analyst.estimateLow point == Nothing
       , Analyst.estimateAnalystCount point == Just 2 -> pure ()
+    other -> fail (show other)
+  ownership <- either (fail . show) pure $
+    Company.fundOwnership [("symbol", QueryText "SYN")]
+  case interpretResponse ownership 200 "{\"ownership\":[{\"name\":\"Synthetic Fund\",\"share\":0,\"filingDate\":\"2027-01-02\"}]}" of
+    Right (Observed result)
+      | Just [owner] <- Company.fundOwnershipOwnership (typedValue result)
+      , Company.fundOwnerShare owner == Just 0
+      , Company.fundOwnerFilingDate owner == Just "2027-01-02" -> pure ()
     other -> fail (show other)
   putStrLn "PASS synthetic typed REST consumers"
