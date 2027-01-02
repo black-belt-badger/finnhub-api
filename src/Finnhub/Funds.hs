@@ -3,7 +3,7 @@
 -- | Fund holdings, country indicator discovery and economic observations.
 module Finnhub.Funds
   ( FundIdentifier (..), EtfSnapshot (..), Portfolio (..), Holding (..), etfHoldings, mutualFundHoldings
-  , EconomicCode (..), EconomicSeries (..), EconomicPoint (..), economicCodes, economicSeries
+  , EconomicIndicator (..), EconomicSeries (..), EconomicPoint (..), economicCodes, economicSeries
   ) where
 
 import Data.Aeson (FromJSON (parseJSON), withObject, (.:?))
@@ -67,7 +67,7 @@ fundArgs fund = case fund of
   FundIsin isin -> [textArg "isin" isin]
   FundSymbolAndIsin ticker isin -> [textArg "symbol" ticker, textArg "isin" isin]
 
-data EconomicCode = EconomicCode
+data EconomicIndicator = EconomicIndicator
   { indicatorCode :: Maybe Text
   , indicatorCountry :: Maybe Text
   , indicatorName :: Maybe Text
@@ -84,8 +84,8 @@ data EconomicPoint = EconomicPoint
   , economicValue :: Maybe Scientific
   } deriving (Eq, Show)
 
-instance FromJSON EconomicCode where
-  parseJSON = withObject "economic series code" $ \obj -> EconomicCode
+instance FromJSON EconomicIndicator where
+  parseJSON = withObject "economic series code" $ \obj -> EconomicIndicator
     <$> obj .:? "code" <*> obj .:? "country" <*> obj .:? "name" <*> obj .:? "unit"
 
 instance FromJSON EconomicSeries where
@@ -94,7 +94,7 @@ instance FromJSON EconomicSeries where
 instance FromJSON EconomicPoint where
   parseJSON = withObject "economic observation" $ \obj -> EconomicPoint <$> obj .:? "date" <*> obj .:? "value"
 
-economicCodes :: Either ValidationError (Operation (TypedPayload [EconomicCode]))
+economicCodes :: Either ValidationError (Operation (TypedPayload [EconomicIndicator]))
 economicCodes = typedGet F.EconomicCode [] parseJSON
 
 -- | Supply the exact published series code. Dates and observation spacing
