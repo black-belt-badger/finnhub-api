@@ -2,7 +2,7 @@
 
 -- Expected requests and synthetic responses are independent test data.
 -- Do not infer the paths, arguments or responses from the runtime catalog.
-module Replay (replaySpec, localGetReplay, priceIds, financialIds, fundIds, alternativeIds) where
+module Replay (replaySpec, localGetReplay, priceIds, financialIds, fundIds, alternativeIds, replayArguments) where
 
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), encode, object, toJSON, (.=))
@@ -22,7 +22,7 @@ import Test.Hspec
 data Replay = Replay Text Method Text Expectation (Maybe GetReplay)
 
 data GetReplay = GetReplay
-  [(Text, Text)] Fixture (Either ValidationError (Operation RestPayload))
+  [(Text, Text)] [(Text, QueryValue)] Fixture (Either ValidationError (Operation RestPayload))
 
 priceIds :: [Text]
 priceIds =
@@ -72,7 +72,7 @@ localGetReplay :: [Text] -> Spec
 localGetReplay names = describe "loopback GET replay" $ do
   it "has one independent fixture per requested operation" $
     shouldBe (sort [name | (name, _, _) <- entries]) (sort names)
-  forM_ entries $ \(name, route, GetReplay query fixture built) ->
+  forM_ entries $ \(name, route, GetReplay query _ fixture built) ->
     it (Text.unpack name) $ Peer.tested $ do
       operation <- either (fail . show) pure built
       let wire = Lazy.toStrict (encode (fixtureValue fixture))
@@ -197,10 +197,17 @@ tickPage =
 get :: RestEndpoint -> Text -> Text -> [Argument] -> Fixture -> Replay
 get endpoint name route args fixture =
   case replay name GET route query Nothing built (checkPayload fixture) of
-    Replay label verb path check _ -> Replay label verb path check (Just (GetReplay query fixture built))
+    Replay label verb path check _ -> Replay label verb path check (Just (GetReplay query inputs fixture built))
   where
     query = [(key, wire) | (key, _, wire) <- args]
-    built = restOperation endpoint [(key, input) | (key, input, _) <- args]
+    inputs = [(key, input) | (key, input, _) <- args]
+    built = restOperation endpoint inputs
+
+-- Reuse the independent input fixtures without sharing response assumptions.
+replayArguments :: Text -> IO [(Text, QueryValue)]
+replayArguments identifier = case [args | Replay name GET _ _ (Just (GetReplay _ args _ _)) <- catalog, name == identifier] of
+  [args] -> pure args
+  _ -> fail ("Missing query fixture for " ++ Text.unpack identifier)
 
 data Fixture = Present Value | Absent Value
 

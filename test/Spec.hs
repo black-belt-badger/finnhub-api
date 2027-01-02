@@ -18,6 +18,7 @@ import FundsSpec (fundsSpec)
 import PricesSpec (pricesSpec)
 import Replay (alternativeIds, financialIds, fundIds, localGetReplay, priceIds, replaySpec)
 import StatementsSpec (statementsSpec)
+import MarketDataSpec (marketDataSpec)
 import CoverageSpec (coverageSpec)
 import ReferenceListsSpec (referenceListsSpec)
 import RepresentationsSpec (representationsSpec)
@@ -43,6 +44,7 @@ contracts = do
   filingsSpec
   accountRehearsalSpec
   coverageSpec
+  marketDataSpec
   referenceListsSpec
   representationsSpec
   streamSpec
