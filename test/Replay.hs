@@ -281,10 +281,10 @@ catalog =
   , get CompanyEsgScore "company-esg-score" "stock/esg" [ticker] (field "totalESGScore" (Number 0))
   , get CompanyHistoricalEsgScore "company-historical-esg-score" "stock/historical-esg" [ticker] emptyData
   , get InvestmentThemes "investment-themes" "stock/investment-theme" [raw "theme" "sample"] emptyData
-  , get StockPresentation "stock-presentation" "stock/presentation" [ticker] (emptyField "res")
+  , get StockPresentation "stock-presentation" "stock/presentation" [ticker] (field "res" (toJSON [object ["url" .= String "http://127.0.0.1:1/slides", "atTime" .= String "2024-02-29"]]))
   , get SocialSentiment "social-sentiment" "stock/social-sentiment" [ticker] emptyData
   , get SupplyChainRelationships "supply-chain-relationships" "stock/supply-chain" [ticker] emptyData
-  , get Transcripts "transcripts" "stock/transcripts" [raw "id" "call+1"] (emptyField "transcript")
+  , get Transcripts "transcripts" "stock/transcripts" [raw "id" "call+1"] (Present (object ["audio" .= String "http://127.0.0.1:1/recording", "transcript" .= [object ["name" .= String "Speaker", "speech" .= [String "Synthetic transcript"]]]]))
   , get TranscriptsList "transcripts-list" "stock/transcripts/list" [ticker] (emptyField "transcripts")
 
   , get BondPrice "bond-price" "bond/price" (securityId : seconds) noBars
