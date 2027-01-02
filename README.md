@@ -1,5 +1,25 @@
 # Finnhub API
 
+Finnhub API provides pure Haskell REST contracts and a public transport
+library for HTTP requests and WebSocket sessions.
+
+## Installation
+
+Add the core library to your Cabal package to construct requests and decode
+responses offline. Applications that send requests or open streams can depend
+on both libraries:
+
+```cabal
+build-depends:
+    finnhub-api ^>=0.1.0.0,
+    finnhub-api:transport ^>=0.1.0.0
+```
+
+The package is tested with GHC 9.10.3. See the [changelog](CHANGELOG.md)
+for the scope of version 0.1.0.0.
+
+## Pure REST contracts
+
 Construct a pure request with `Finnhub` and interpret a response supplied by your
 application. Query entries and path segments contain raw text. Encode them once
 when building a URL. An operation contains a method, path, query entries and an
@@ -42,9 +62,10 @@ See the [operation list](derived/operations.md) for access and verification
 evidence. The [requirements](docs/requirements.md) connect the examples to the
 status rules, request modes and response interpretations. The
 [bounded model checks](docs/requirements.md#bounded-model-checks) describe the
-explored states and their Haskell replay. Access depends on the
-endpoint and account. Transport, authentication and live verification are
-outside this package.
+explored states and their Haskell replay. The
+[support matrix](derived/support.md) distinguishes default, account-scoped
+and loopback HTTP coverage. Provider access depends on the endpoint and
+account. Public examples and CI use synthetic inputs.
 
 ## HTTP quote example
 
