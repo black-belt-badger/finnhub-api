@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: finnhub-api
-version: 0.1.0.0
+version: 0.1.0.1
 synopsis: Finnhub REST contracts and HTTP and WebSocket clients
 description:
     Construct typed Finnhub REST requests and interpret supplied responses
