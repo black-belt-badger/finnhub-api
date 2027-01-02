@@ -13,6 +13,7 @@ extra-source-files:
     stack.yaml.lock
     docs/*.md
     docs/traceability.tsv
+    test/fixtures/finnhub-swagger-coverage.tsv
     derived/*.md
     models/*.qnt
     tools/RenderOperations.hs
@@ -46,7 +47,7 @@ test-suite contracts
     hs-source-dirs: test
     ghc-options: -threaded
     main-is: Spec.hs
-    other-modules: AccountRehearsalSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
+    other-modules: AccountRehearsalSpec, CoverageSpec, EnterpriseSpec, FilingsSpec, FundsSpec, HttpFixture, PricesSpec, PublicExports, Replay, StatementsSpec, StreamSpec, Traceability, TypedSpec
     build-depends:
         finnhub-api,
         finnhub-api:transport,

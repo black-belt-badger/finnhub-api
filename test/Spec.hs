@@ -18,6 +18,7 @@ import FundsSpec (fundsSpec)
 import PricesSpec (pricesSpec)
 import Replay (alternativeIds, financialIds, fundIds, localGetReplay, priceIds, replaySpec)
 import StatementsSpec (statementsSpec)
+import CoverageSpec (coverageSpec)
 import StreamSpec (streamSpec)
 import Test.Hspec
 import Test.Hspec.Runner (Config (configFailOnPending), defaultConfig, hspecWith)
@@ -39,6 +40,7 @@ contracts = do
   enterpriseSpec
   filingsSpec
   accountRehearsalSpec
+  coverageSpec
   streamSpec
   typedSpec
   describe "company-profile2" $ do
