@@ -136,3 +136,21 @@ release values preserve decimal precision. A reported zero remains
 distinct from an absent value. Dates, release times and identifiers
 remain provider text. EET and PAI expose the ISIN and disclosure object.
 Their dynamic disclosure keys and null values remain intact.
+
+`Finnhub.EnterpriseData` adds ordinary JSON chat, filing excerpts and
+filter options, international filing metadata, and the alternative and
+enterprise series. Chat widgets and related queries retain mixed text
+and objects in order. The filing filter view follows the list shown in
+the guide example. A standalone object like the Swagger schema describes
+still produces a shape error. The filing-excerpt `symbol` field has no
+declared representation and is retained as JSON. Dynamic ESG and KPI
+keys and excerpt fields remain objects. Recording, transcript, filing,
+presentation and article references never trigger a download. The
+outside-menu airline and COVID contracts remain pure, and international
+filings still requires the separate loopback opt-in.
+
+The current Swagger baseline has a dedicated result for each of the
+117 operations, including the opaque document download. A typed
+projection can still expose an object for provider-defined keys. The
+original JSON remains available through `typedJSON` for the views
+introduced in this milestone.

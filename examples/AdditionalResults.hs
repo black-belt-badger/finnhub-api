@@ -2,9 +2,10 @@
 
 module Main (main) where
 
-import Finnhub (QueryValue (QueryText), Response (Observed), interpretResponse)
+import Finnhub (ChatMessage (..), QueryValue (QueryText), Response (Observed), interpretResponse)
 import qualified Finnhub.Analyst as Analyst
 import qualified Finnhub.CompanyData as Company
+import qualified Finnhub.EnterpriseData as Enterprise
 import qualified Finnhub.FundData as Funds
 import Finnhub.MarketData
 import Finnhub.Typed (typedValue)
@@ -41,5 +42,11 @@ main = do
       , Funds.economicReleaseActual release == Just 0
       , Funds.economicReleaseEstimate release == Nothing
       , Funds.economicReleaseUnit release == Just "%" -> pure ()
+    other -> fail (show other)
+  chat <- either (fail . show) pure (Enterprise.chatResponse [ChatMessage "user" "Synthetic question"])
+  case interpretResponse chat 200 "{\"content\":\"Synthetic answer\",\"widgets\":[\"note\",{\"custom\":true}]}" of
+    Right (Observed result)
+      | Just [Enterprise.ChatText "note", Enterprise.ChatObject _] <-
+          Enterprise.chatResponseWidgets (typedValue result) -> pure ()
     other -> fail (show other)
   putStrLn "PASS synthetic typed REST consumers"

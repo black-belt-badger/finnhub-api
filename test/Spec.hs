@@ -22,6 +22,7 @@ import MarketDataSpec (marketDataSpec)
 import AnalystSpec (analystSpec)
 import CompanyDataSpec (companyDataSpec)
 import FundDataSpec (fundDataSpec)
+import EnterpriseDataSpec (enterpriseDataSpec)
 import CoverageSpec (coverageSpec)
 import ReferenceListsSpec (referenceListsSpec)
 import RepresentationsSpec (representationsSpec)
@@ -47,6 +48,7 @@ contracts = do
   filingsSpec
   accountRehearsalSpec
   coverageSpec
+  enterpriseDataSpec
   fundDataSpec
   companyDataSpec
   analystSpec
