@@ -69,3 +69,20 @@ changes, even when the Swagger premium flag stays the same.
   [news](https://finnhub.io/docs/api/websocket-news) and
   [press release](https://finnhub.io/docs/api/websocket-press-releases)
   examples. Premium stream examples exercise the suffix on the action.
+
+## Guide-linked reference lists
+
+Import `Finnhub.ReferenceLists` for six default links and the explicit
+ETF, mutual-fund and bond CSV links. These cover seven distinct paths.
+The CSV view preserves all rows and columns as text, including any
+header. The default links preserve bytes because their media and result
+schemas are unspecified. Decode a default response according to the
+contract established with the provider before selecting an identifier.
+
+For example, the synthetic index list fixture returns the identifier
+`SYN.ID`. Use that value with
+`restOperation IndicesConstituents [("symbol", QueryText "SYN.ID")]`.
+Use `withLocalClient` to exercise these through a loopback peer.
+The standard HTTP client rejects all seven. Their tier, supported
+representation and pagination remain unverified. These paths are tracked
+outside the 117 Swagger operations.

@@ -18,7 +18,7 @@ import qualified Data.ByteString.Lazy as Lazy
 import Data.Int (Int64)
 import Data.Scientific (Scientific)
 import Data.Text (Text)
-import Finnhub.Internal.Operation (ValidationError (InvalidInput), checkedText)
+import Finnhub.Internal.Operation (ValidationError, checkedText)
 
 data StreamFamily = Trades | News | PressReleases
   deriving (Eq, Ord, Show)
