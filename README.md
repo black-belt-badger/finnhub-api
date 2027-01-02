@@ -178,3 +178,10 @@ metadata and cause no additional requests.
 | covid-19 | Pure fixture, dispatch held | None | Unconfirmed, outside menu |
 
 Provider access labels come from the [operation inventory](derived/operations.md).
+
+### Global Filings Search
+
+The [offline Global Filings walkthrough](docs/migrations.md#search-and-download-global-filings-offline)
+covers numbered search pages, ordered symbol aliases and opaque downloads.
+The loopback client can exercise these operations with synthetic data.
+International filings has its own explicit local opt-in.
