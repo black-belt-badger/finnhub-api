@@ -2,7 +2,7 @@
 
 -- Expected requests and synthetic responses are independent test data.
 -- Do not infer the paths, arguments or responses from the runtime catalog.
-module Replay (replaySpec, localGetReplay, priceIds, financialIds, fundIds) where
+module Replay (replaySpec, localGetReplay, priceIds, financialIds, fundIds, alternativeIds) where
 
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), encode, object, toJSON, (.=))
