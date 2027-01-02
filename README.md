@@ -216,3 +216,15 @@ The [account verification guide](https://github.com/black-belt-badger/finnhub-ap
 the three-route loopback rehearsal and permissions needed for a separate
 live session. The executable defaults to usage. Its opt-in mode accepts
 only a local fixture port.
+
+## Verify release documentation
+
+Archive CI retains a `verified-hackage-haddock` artifact containing one
+Hackage bundle for the core and transport libraries. To reproduce it offline,
+run the following from the unpacked Cabal source archive. Set `snapshot_db`
+to the Stack snapshot package database with the project dependencies and
+`tagsoup` already installed, as in archive CI.
+
+```bash
+bash tools/verify-haddock-bundle "$snapshot_db" ./verified-haddock
+```

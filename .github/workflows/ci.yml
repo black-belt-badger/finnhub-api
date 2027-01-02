@@ -66,3 +66,23 @@ jobs:
           cabal run --offline --package-db="$snapshot_db" finnhub-typed-results-example
           cabal run --offline --package-db="$snapshot_db" finnhub-account-verification -- --check-support derived/support.md
           cabal run --offline --package-db="$snapshot_db" finnhub-account-verification -- --dry-run
+
+      - name: Stage the Haddock verifier dependency
+        run: |
+          cd "$RUNNER_TEMP"/sdist/stack/finnhub-api-*/
+          stack --system-ghc --no-install-ghc --lock-file error-on-write build tagsoup
+
+      - name: Build and verify the Hackage Haddock bundle offline
+        run: |
+          cd "$RUNNER_TEMP"/sdist/stack/finnhub-api-*/
+          snapshot_db=$(stack --system-ghc --no-install-ghc --lock-file error-on-write path --snapshot-pkg-db)
+          cd "$RUNNER_TEMP"/sdist/cabal/finnhub-api-*/
+          export CABAL_CONFIG="$RUNNER_TEMP/cabal-offline.config"
+          export TMPDIR="$RUNNER_TEMP"
+          bash tools/verify-haddock-bundle "$snapshot_db" "$RUNNER_TEMP/verified-haddock"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-hackage-haddock
+          path: ${{ runner.temp }}/verified-haddock/*-docs.tar.gz
+          if-no-files-found: error
