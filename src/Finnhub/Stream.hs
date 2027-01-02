@@ -18,7 +18,6 @@ import qualified Data.ByteString.Lazy as Lazy
 import Data.Int (Int64)
 import Data.Scientific (Scientific)
 import Data.Text (Text)
-import qualified Data.Text as Text
 import Finnhub.Internal.Operation (ValidationError (InvalidInput), checkedText)
 
 data StreamFamily = Trades | News | PressReleases
@@ -46,14 +45,10 @@ newsSubscription = subscription News
 pressReleaseSubscription = subscription PressReleases
 
 subscription :: StreamFamily -> Text -> Either ValidationError Subscription
-subscription family value = do
-  clean <- checkedText "symbol" value
-  if any (`Text.isSuffixOf` clean) ["-news", "-pr"]
-    then Left (InvalidInput "symbol")
-    else Right (Subscription family clean)
+subscription family value = Subscription family <$> checkedText "symbol" value
 
-wireSymbol :: Subscription -> Text
-wireSymbol target = subscriptionSymbol target <> case subscriptionFamily target of
+familySuffix :: StreamFamily -> Text
+familySuffix family = case family of
   Trades -> ""
   News -> "-news"
   PressReleases -> "-pr"
@@ -63,7 +58,7 @@ data Command = Subscribe Subscription | Unsubscribe Subscription
 
 encodeCommand :: Command -> ByteString
 encodeCommand command = Lazy.toStrict (encode (object
-  ["type" .= action, "symbol" .= wireSymbol target]))
+  ["type" .= (action <> familySuffix (subscriptionFamily target)), "symbol" .= subscriptionSymbol target]))
   where
     (action, target) = case command of
       Subscribe sub -> ("subscribe" :: Text, sub)

@@ -15,6 +15,10 @@ streamSpec = describe "stream frames" $ do
     let command verb = Right $ object ["type" .= String verb, "symbol" .= String "SYNEX:COIN/USD"]
     shouldBe (eitherDecodeStrict' (encodeCommand (Subscribe target))) (command "subscribe")
     shouldBe (eitherDecodeStrict' (encodeCommand (Unsubscribe target))) (command "unsubscribe")
+  it "keeps a legitimate symbol suffix intact" $ do
+    target <- either (fail . show) pure (newsSubscription "SYN-news")
+    eitherDecodeStrict' (encodeCommand (Subscribe target)) `shouldBe`
+      Right (object ["type" .= String "subscribe-news", "symbol" .= String "SYN-news"])
   it "keeps ordered trades, exact quantities, optional conditions and unknown fields" $ do
     let bytes = "{\"type\":\"trade\",\"future\":true,\"data\":[{\"s\":\"B\",\"p\":0.1234567890123456789,\"t\":1740000000001,\"v\":0,\"extra\":\"keep\"},{\"s\":\"A\",\"p\":12,\"t\":1740000000000,\"v\":1.5,\"c\":[\"B\",\"A\"]}]}"
     case decodeFrame bytes of
@@ -45,10 +49,10 @@ streamSpec = describe "stream frames" $ do
     press <- either (fail . show) pure (pressReleaseSubscription "SYN")
     let check command verb target = shouldBe (eitherDecodeStrict' (encodeCommand command))
           (Right (object ["type" .= String verb, "symbol" .= String target]))
-    check (Subscribe news) "subscribe" "SYN-news"
-    check (Unsubscribe news) "unsubscribe" "SYN-news"
-    check (Subscribe press) "subscribe" "SYN-pr"
-    check (Unsubscribe press) "unsubscribe" "SYN-pr"
+    check (Subscribe news) "subscribe-news" "SYN"
+    check (Unsubscribe news) "unsubscribe-news" "SYN"
+    check (Subscribe press) "subscribe-pr" "SYN"
+    check (Unsubscribe press) "unsubscribe-pr" "SYN"
     shouldBe (streamAccess (subscriptionFamily news)) PremiumNews
     shouldBe (streamAccess (subscriptionFamily press)) EnterprisePress
   it "preserves both numeric news identifiers, links and sparse fields" $ do

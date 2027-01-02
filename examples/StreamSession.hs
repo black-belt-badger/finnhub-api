@@ -7,7 +7,7 @@ import Control.Concurrent (newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.Async (cancel, link, withAsync)
 import Control.Exception (bracket, try)
 import Control.Monad (forM_, replicateM_, unless, void)
-import Data.Aeson (Value, eitherDecodeStrict')
+import Data.Aeson (Value, eitherDecodeStrict', object, (.=))
 import Data.ByteString (ByteString)
 import qualified Data.Text as Text
 import Finnhub.Stream
@@ -119,15 +119,17 @@ mixedExample = do
       aliasWire = "{\"type\":\"news\",\"data\":[{\"symbol\":\"SYN\",\"fullText\":\"https://example.invalid/release\"}]}" :: ByteString
       server listener = do
         serve listener $ \conn -> do
-          mapM_ (expectCommand conn . Subscribe) [trades, news, press]
+          mapM_ (expectWire conn "SYN") ["subscribe", "subscribe-news", "subscribe-pr"]
           mapM_ (WS.sendTextData conn) [tradeWire, newsWire, pressWire]
           WS.sendTextData conn ("{\"type\":\"news\",\"data\":[{\"headline\":\"ambiguous\"}]}" :: ByteString)
           WS.sendTextData conn ("{\"type\":\"pr\",\"data\":[{\"datetime\":\"wrong\"}]}" :: ByteString)
-          expectCommand conn (Unsubscribe news)
+          expectWire conn "SYN" "unsubscribe-news"
           mapM_ (WS.sendTextData conn) [newsWire, aliasWire]
         serve listener $ \conn -> do
-          mapM_ (expectCommand conn . Subscribe) [trades, press]
+          mapM_ (expectWire conn "SYN") ["subscribe", "subscribe-pr"]
           mapM_ (WS.sendTextData conn) [newsWire, tradeWire, pressWire]
+          expectWire conn "SYN" "unsubscribe-pr"
+          WS.sendTextData conn ("{\"type\":\"ping\"}" :: ByteString)
           expectClose conn
           putMVar closed ()
       expectPress session linkUrl = do
@@ -151,6 +153,8 @@ mixedExample = do
       expectPress session (Just "https://example.invalid/release")
       expectTrades session ["SYN"]
       expectPress session Nothing
+      expectChange True (unsubscribe session press)
+      readDelivery session >>= \value -> assert (value == Right (StreamData Heartbeat)) "press unsubscribe acknowledgement by local peer"
     takeMVar closed
 
 
@@ -176,6 +180,12 @@ expectCommand conn command = do
   bytes <- WS.receiveData conn
   let expected = eitherDecodeStrict' (encodeCommand command) :: Either String Value
   assert (eitherDecodeStrict' bytes == expected) "subscription command"
+
+expectWire :: WS.Connection -> Text.Text -> Text.Text -> IO ()
+expectWire conn ticker action = do
+  bytes <- WS.receiveData conn
+  let expected = object ["type" .= action, "symbol" .= ticker]
+  assert (eitherDecodeStrict' bytes == Right expected) "documented subscription command"
 
 expectClose :: WS.Connection -> IO ()
 expectClose conn = do
