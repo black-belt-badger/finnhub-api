@@ -4,10 +4,11 @@ module AccountScopeSpec (accountScopeSpec) where
 
 import Control.Concurrent (newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.Async (race_)
-import Control.Exception (bracket)
+import Control.Exception (bracket, try)
 import Control.Monad (void)
 import Data.Aeson (Value, eitherDecodeStrict')
 import Data.ByteString (ByteString)
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Time (addUTCTime, getCurrentTime)
 import qualified Finnhub as F
 import qualified Finnhub.Client as HTTP
@@ -101,6 +102,30 @@ accountScopeSpec = describe "account-scoped transport" $ do
         WS.unsubscribe session trade >>= flip shouldBe (Right False)
         putMVar closeFirst ()
         WS.readDelivery session >>= flip shouldBe (Left (WS.StreamScopeError HTTP.AttemptLimitReached))
+      result `shouldBe` Right ()
+
+  it "denies a command when the clock crosses expiry after opening the socket" $ Peer.tested $ do
+    manager <- WS.newSessionManager
+    trade <- checked (Stream.tradeSubscription "SYN")
+    grant <- checked (WS.grantSubscription "US" trade)
+    start <- getCurrentTime
+    wall <- newIORef start
+    let clock = HTTP.systemClock {HTTP.wallTime = readIORef wall}
+    -- The peer accepts a handshake and stays available. A denied command
+    -- must be rejected before it can enter the session's desired set.
+    Peer.withPeer (\listener -> wsPeer listener $ \conn -> do
+      Wire.sendTextData conn ("{\"type\":\"ping\"}" :: ByteString)
+      observed <- try (Wire.receiveData conn :: IO ByteString)
+      case observed of
+        Left (Wire.CloseRequest _ _) -> pure ()
+        other -> expectationFailure (show other)) $ \port -> do
+      let config = WS.defaultSessionConfig (WS.LocalWebSocket port) "sentinel"
+      scope <- WS.newStreamScope clock config (addUTCTime 60 start) 1 [grant] >>= checked
+      result <- WS.withAccountSession manager scope "US" $ \session -> do
+        WS.readDelivery session >>= flip shouldBe (Right (WS.StreamData Stream.Heartbeat))
+        writeIORef wall (addUTCTime 61 start)
+        WS.subscribe session trade >>= flip shouldBe (Left (WS.StreamScopeError HTTP.ScopeExpired))
+        WS.readDelivery session >>= flip shouldBe (Left (WS.StreamScopeError HTTP.ScopeExpired))
       result `shouldBe` Right ()
 
   it "discards old subscription generations and starts the next socket with a clean queue" $ Peer.tested $ do
